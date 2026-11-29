@@ -10,9 +10,27 @@ export interface LiveSideField {
   value: string;
 }
 
+/** A team member as shown on scoreboards (public name and shirt number only). */
+export interface LivePlayer {
+  id: string;
+  name: string;
+  number: number | null;
+  captain?: boolean;
+}
+
+/** Both sides' team members. */
+export interface LiveRosters {
+  a: LivePlayer[];
+  b: LivePlayer[];
+}
+
 export interface LiveSide {
   id: string;
   name: string;
+  /** Organiser's short name for scoreboards (migration 147). */
+  short?: string | null;
+  /** Team members — sent only for sports whose scoreboard shows them. */
+  players?: LivePlayer[];
   /** App reads only; the projector never gets it. */
   profile_id?: string | null;
   /** Extra public fields (School, …). On the projector only what the organiser switched on. */

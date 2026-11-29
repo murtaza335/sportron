@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Banner, BarButton, ValueButton } from '@/components/live/parts';
+import { PlayersSheet } from '@/components/live/PlayersSheet';
+import { PauseBanner, ShotClockBar, TimeoutButton } from '@/components/live/timers';
 import { ThemedText } from '@/components/ui/Text';
 import { Radius, Spacing } from '@/constants/theme';
 import { SideColors } from '@/constants/liveColors';
@@ -17,8 +19,9 @@ import {
   shootoutNext,
   shootoutScore,
   timedElapsed,
-  timeoutLimit,
+  timeoutsLeft,
   type CounterSet,
+  type LiveRosters,
   type Names,
   type Side,
   type SimpleRules,
@@ -31,7 +34,8 @@ export function ClockCard({ scorer, rules, disabled }: { scorer: LiveScorer; rul
   const theme = useTheme();
   const { snap, act } = scorer;
   const running = (snap.family === 'timed' || snap.family === 'simple') && snap.clock.running;
-  const now = useTicker(running);
+  const tenths = rules.family === 'timed' && !!rules.tenths;
+  const now = useTicker(running, tenths ? 100 : 250);
   // A countdown stops itself at 0:00 (the reducer keeps the elapsed time at the period length).
   const expired =
     running && snap.family === 'timed' && rules.family === 'timed' && rules.clock === 'down' &&
@@ -48,7 +52,7 @@ export function ClockCard({ scorer, rules, disabled }: { scorer: LiveScorer; rul
   const elapsed = timed ? timedElapsed(snap, now) : snap.clock.running ? snap.clock.elapsedMs + Math.max(0, now - snap.clock.ref) : snap.clock.elapsedMs;
   const dir = rules.clock === 'down' ? 'down' : 'up';
   const timeUp = limit != null && (dir === 'down' ? elapsed >= limit : elapsed >= limit);
-  const text = formatClock(elapsed, dir, limit);
+  const text = formatClock(elapsed, dir, limit, tenths);
   const untimed = timed && snap.family === 'timed' && snap.period > (rules as TimedRules).periods && !!(rules as TimedRules).otTarget;
   const added = timed && snap.family === 'timed' && snap.addedMinutes > 0 ? ` +${snap.addedMinutes}'` : '';
 
@@ -147,10 +151,28 @@ export function CounterChip({
 
 // ─── Panel ───────────────────────────────────────────────────────────────────
 
-export function TimedPanel({ scorer, rules, names, swapped, disabled }: { scorer: LiveScorer; rules: TimedRules; names: Names; swapped: boolean; disabled: boolean }) {
+export function TimedPanel({
+  scorer,
+  rules,
+  names,
+  rosters,
+  swapped,
+  disabled,
+}: {
+  scorer: LiveScorer;
+  rules: TimedRules;
+  names: Names;
+  rosters?: LiveRosters;
+  swapped: boolean;
+  disabled: boolean;
+}) {
   const theme = useTheme();
   const { snap, act, summary } = scorer;
+  const [playersOf, setPlayersOf] = useState<Side | null>(null);
+  // The late-game timeout limit depends on the running clock.
+  const tick = useTicker(snap.family === 'timed' && snap.clock.running, 500);
   if (snap.family !== 'timed') return null;
+  const trackPlayers = !!rules.playerFouls && !!rosters && (rosters.a.length > 0 || rosters.b.length > 0);
   const order: Side[] = swapped ? ['b', 'a'] : ['a', 'b'];
   const live = snap.state === 'live';
   const shootout = snap.phase === 'shootout' && snap.shootout;
@@ -163,8 +185,6 @@ export function TimedPanel({ scorer, rules, names, swapped, disabled }: { scorer
     const set = (key: keyof CounterSet, delta: number) => act({ t: 'counter', side, key, delta });
     if (rules.counters.includes('team_fouls'))
       chips.push(<CounterChip key="f" label="Fouls" value={c.fouls} warn={inBonus(snap, rules, side === 'a' ? 'b' : 'a')} onChange={(d) => set('fouls', d)} />);
-    if (rules.counters.includes('timeouts'))
-      chips.push(<CounterChip key="t" label="Timeouts" value={c.timeouts} limit={timeoutLimit(rules, snap.period)} onChange={(d) => set('timeouts', d)} />);
     if (rules.counters.includes('cards')) {
       chips.push(<CounterChip key="y" label="Yellow" value={c.yellow} onChange={(d) => set('yellow', d)} />);
       chips.push(<CounterChip key="r" label="Red" value={c.red} onChange={(d) => set('red', d)} />);
@@ -174,8 +194,30 @@ export function TimedPanel({ scorer, rules, names, swapped, disabled }: { scorer
   };
 
   return (
-    <View style={styles.flex}>
+    <ScrollView style={styles.flex} contentContainerStyle={styles.grow}>
       {!shootout && <ClockCard scorer={scorer} rules={rules} disabled={disabled} />}
+      {!shootout && (
+        <ShotClockBar snap={snap} rules={rules} disabled={disabled || snap.state !== 'live'} onReset={(to) => act({ t: 'shotReset', to, at: Date.now() })} />
+      )}
+      <PauseBanner pause={snap.pause} names={names} disabled={disabled} onEnd={() => act({ t: 'endPause' })} />
+      {!shootout && rules.shotClock != null && (
+        <View style={styles.possession}>
+          {order.map((side) => {
+            const on = snap.possession === side;
+            return (
+              <BarButton
+                key={side}
+                label={`${on ? '▶ ' : ''}Possession ${names[side]}`}
+                tone={on ? 'primary' : 'default'}
+                disabled={disabled}
+                style={styles.flex}
+                accessibilityLabel={on ? `Possession arrow points to ${names[side]}. Tap to clear` : `Point the possession arrow to ${names[side]}`}
+                onPress={() => act({ t: 'possession', side: on ? null : side })}
+              />
+            );
+          })}
+        </View>
+      )}
 
       {snap.state === 'break' && (
         <View style={styles.pad}>
@@ -242,16 +284,49 @@ export function TimedPanel({ scorer, rules, names, swapped, disabled }: { scorer
                 <ValueButton label="−1" size={68} small disabled={disabled} accessibilityLabel={`Remove one from ${names[side]}`} onPress={() => act({ t: 'score', side, value: -1 })} />
               </View>
               <View style={styles.chips}>{counterChips(side)}</View>
+              {rules.counters.includes('timeouts') && (
+                <View style={styles.stretch}>
+                  <TimeoutButton
+                    compact
+                    side={side}
+                    name={names[side]}
+                    left={timeoutsLeft(snap, rules, side, tick && snap.clock.running ? tick : snap.clock.ref)}
+                    disabled={disabled || !live}
+                    onTake={(s) => act({ t: 'takeTimeout', side: s, at: Date.now() })}
+                    onUndo={(s) => act({ t: 'counter', side: s, key: 'timeouts', delta: -1 })}
+                  />
+                </View>
+              )}
+              {trackPlayers && (
+                <BarButton label="Players" disabled={disabled} style={styles.stretch} accessibilityLabel={`Players of ${names[side]}`} onPress={() => setPlayersOf(side)} />
+              )}
             </View>
           ))}
         </View>
       )}
-    </View>
+
+      {trackPlayers && playersOf && (
+        <PlayersSheet
+          visible
+          side={playersOf}
+          teamName={names[playersOf]}
+          roster={rosters![playersOf]}
+          snap={snap}
+          rules={rules}
+          onScore={(side, player, value) => act({ t: 'score', side, value, player, at: Date.now() })}
+          onFoul={(side, player, delta) => act({ t: 'playerFoul', side, player, delta })}
+          onClose={() => setPlayersOf(null)}
+        />
+      )}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  grow: { flexGrow: 1 },
+  stretch: { alignSelf: 'stretch', flexDirection: 'row' },
+  possession: { flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: Spacing.sm, paddingTop: Spacing.xs },
   pad: { padding: Spacing.sm },
   clock: { margin: Spacing.sm, padding: Spacing.sm, borderRadius: Radius.md, borderWidth: 2, gap: Spacing.sm },
   clockTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

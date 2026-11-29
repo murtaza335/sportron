@@ -239,7 +239,7 @@ export default function ModuleManageScreen() {
         {link(mod.format === 'single_elimination' || mod.format === 'double_elimination' ? 'Draw & bracket' : 'Draw & fixtures', null, () => router.push(tournamentRoutes.seeding(id, moduleId)))}
       </View>
 
-      <ModuleRulesSection module={mod} onSaved={m.refresh} />
+      <ModuleRulesSection module={mod} rounds={m.rounds} onSaved={m.refresh} />
 
       {scorerUi && <ScorersSection tournamentId={id} moduleId={moduleId} locked={tournamentLocked || finished} />}
 
