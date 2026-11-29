@@ -268,3 +268,50 @@ Also left for later: table-tennis expedite system (T6).
   as shapes; no font file is needed.
 
 ## 9. Build log
+
+Built 2026-11-30 on branch `dev`. Nothing is pushed, deployed or applied to the real database.
+
+| Step | Commit | Result |
+|---|---|---|
+| Decisions | `1d0c53e` | §8 |
+| S1 rule fixes | `70ac551` | B5, B7, B8, T4, V8, 15-point volleyball preset, upgrade of rules saved by older builds |
+| S2 timers and counters | `6d3cb9f` | Timeout / interval countdowns, set and match timers, tenths, shot clock, possession, player fouls and points, doubles player order |
+| S3 referee controls | `8d35abf` | Buttons for the above, best-of warning, new rule settings, volleyball quick choices |
+| S4 board layouts | `5dbd6af` | Pure model + layout for the three boards, three themes |
+| S5 server | `3d3c766` | Migration 147 + 31 database checks |
+| S6 projector | `9218003` | New tiles when the flag is on |
+| S7 organiser controls | `c3d65e1` | Look settings with live preview, short names |
+| S8 phone viewer | `d67ca71` | Scoreboard + full screen on the live match screen |
+| Review | `2dd2500` | Best-of change kept custom rules; quieter round warning; stale scorer noticed with a set timer |
+
+**Checked:** engine tests (807), offline-sync tests (46), organization wizard and guest route tests, all database test
+files on a local Postgres (migration 147 also re-applied), type check of the app and `live/`, lint. The boards, the
+projector demo, the scoring panels, the look settings and the phone viewer were looked at in a desktop browser.
+
+**Not checked:** an Android phone, a real projector / TV, a real match against the real database, live connection
+updates of the new settings.
+
+**Known limits**
+- Cards (D7 / T7), table-tennis expedite (T6) and per-TV look settings are not built.
+- The board shows 4 team fouls as the red square at once; FIBA shows it when the ball next becomes live.
+- Interval countdowns are not started for volleyball set breaks.
+- A countdown or clock uploaded late (referee offline) shows from the moment it arrives until the next update.
+- Signed-out guests see the plain live match view in the app (feature flags need a sign-in).
+- Badminton / table-tennis rules were taken from knowledge of the BWF / ITTF laws, not from a fetched copy.
+
+## 10. Rollout and rehearsal (S9, owner)
+
+Order matters: database → projector site → app → switch on.
+
+- [ ] Apply `supabase/migrations/147_live_pro_scoreboards.sql` (safe to run twice). Run `docs/live-match/sql-tests.sql`
+      only on a test database.
+- [ ] Deploy the projector site (`live/`, Vercel project of the projector).
+- [ ] Publish the app update (OTA: no native dependency was added; confirm the fingerprint is unchanged), and the web build.
+- [ ] No edge function changed.
+- [ ] Referee changes and rule fixes are live for anyone with `live_scoring` as soon as the update arrives. Tell scorers.
+- [ ] Switch on `pro_scoreboards` (admin panel → Config → feature flags). Switching it off returns the old tiles.
+- [ ] In each volleyball sport: Manage sport → check "points per set" and "sets to win", then **Set all rounds to best of N**.
+- [ ] Enter team rosters (names, shirt numbers) for basketball; doubles pairs for badminton / table tennis.
+- [ ] Organiser: Manage tournament → Scoreboard look: sizes, short names, player names on / off.
+- [ ] Rehearse one full match per sport on the venue screen: read it from the back of the hall; check timeout and
+      interval countdowns, set / quarter change, shot clock, a fouled-out player, and a scorer going offline.
