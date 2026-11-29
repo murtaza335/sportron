@@ -1,8 +1,11 @@
 import { memo } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 
 import type { BoardPicture } from '@/lib/live';
+
+// A browser's SVG default is a serif font; phones already use their sans-serif system font.
+const WEB_FONT = Platform.OS === 'web' ? "Arial, Helvetica, 'Liberation Sans', sans-serif" : undefined;
 
 /**
  * Draws a scoreboard layout (src/lib/live/scoreboard) with react-native-svg — the same shapes the projector draws,
@@ -28,7 +31,16 @@ function ScoreboardViewImpl({ picture, style, label }: { picture: BoardPicture; 
               return <Polygon key={i} points={s.points} fill={s.fill} />;
             case 'text':
               return (
-                <SvgText key={i} x={s.x} y={s.y} fontSize={s.size} fontWeight={String(s.weight) as '400' | '700' | '900'} fill={s.fill} textAnchor={s.anchor}>
+                <SvgText
+                  key={i}
+                  x={s.x}
+                  y={s.y}
+                  fontSize={s.size}
+                  fontWeight={String(s.weight) as '400' | '700' | '900'}
+                  fontFamily={WEB_FONT}
+                  fill={s.fill}
+                  textAnchor={s.anchor}
+                >
                   {s.text}
                 </SvgText>
               );

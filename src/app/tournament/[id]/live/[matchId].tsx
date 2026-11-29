@@ -3,6 +3,7 @@ import { Share2 } from 'lucide-react-native';
 import { ActivityIndicator, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LiveBoardView } from '@/components/live/LiveBoardView';
 import { LivePill } from '@/components/live/LivePill';
 import { liveClockText, matchHeading } from '@/components/live/LiveMatchCard';
 import { Button } from '@/components/ui/Button';
@@ -10,10 +11,11 @@ import { ThemedText } from '@/components/ui/Text';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { SideColors } from '@/constants/liveColors';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFlag } from '@/contexts/RemoteConfigContext';
 import { useLiveMatch } from '@/hooks/useLiveMatch';
 import { useTheme } from '@/hooks/use-theme';
 import { useTicker } from '@/hooks/useTicker';
-import { gameWord, isStale, periodName, type LiveSnapshot, type Side, type TimedRules } from '@/lib/live';
+import { boardKind, gameWord, isStale, periodName, type LiveSnapshot, type Side, type TimedRules } from '@/lib/live';
 import { tournamentRoutes } from '@/lib/tournamentRoutes';
 import type { LiveMatchDetail } from '@/types';
 
@@ -104,6 +106,7 @@ export default function LiveMatchScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const proBoards = useFlag('pro_scoreboards', false);
   const { match: m, loading, missing, unavailable, serverOffsetMs } = useLiveMatch(matchId);
   const running = !!m?.summary?.clock?.running;
   const now = useTicker(!!m && m.state !== 'finished', running ? 250 : 5000);
@@ -128,6 +131,8 @@ export default function LiveMatchScreen() {
   const final = m.state === 'finished';
   const clock = liveClockText(m, serverOffsetMs, now);
   const stale = now > 0 && isStale(m, now + serverOffsetMs);
+  // Volleyball, basketball, badminton and table tennis get the same scoreboard as the hall screen.
+  const showBoard = proBoards && !!boardKind(m);
   const url = `${WEB_ORIGIN}/tournament/${id}/live/${matchId}`;
   const winner = final ? (Number(s.a) > Number(s.b) ? 'a' : Number(s.b) > Number(s.a) ? 'b' : null) : null;
   const side = (k: Side) => {
@@ -173,11 +178,17 @@ export default function LiveMatchScreen() {
         <ThemedText muted numberOfLines={1} style={{ flex: 1 }}>
           {[matchHeading(m), m.court, m.venue].filter(Boolean).join(' · ')}
         </ThemedText>
-        {clock && !final ? <ThemedText style={{ fontSize: 22, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{clock}</ThemedText> : null}
+        {clock && !final && !showBoard ? <ThemedText style={{ fontSize: 22, fontWeight: '900', fontVariant: ['tabular-nums'] }}>{clock}</ThemedText> : null}
       </View>
 
-      {side('a')}
-      {side('b')}
+      {showBoard ? (
+        <LiveBoardView match={m} serverOffsetMs={serverOffsetMs} />
+      ) : (
+        <>
+          {side('a')}
+          {side('b')}
+        </>
+      )}
 
       {s.line ? <ThemedText style={{ fontWeight: '700', textAlign: 'center' }}>{s.line}</ThemedText> : null}
       {stale ? (

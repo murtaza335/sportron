@@ -202,12 +202,15 @@ export function TimedPanel({
       <PauseBanner pause={snap.pause} names={names} disabled={disabled} onEnd={() => act({ t: 'endPause' })} />
       {!shootout && rules.shotClock != null && (
         <View style={styles.possession}>
+          <ThemedText variant="caption" muted>
+            Arrow
+          </ThemedText>
           {order.map((side) => {
             const on = snap.possession === side;
             return (
               <BarButton
                 key={side}
-                label={`${on ? '▶ ' : ''}Possession ${names[side]}`}
+                label={`${on ? '▶ ' : ''}${names[side]}`}
                 tone={on ? 'primary' : 'default'}
                 disabled={disabled}
                 style={styles.flex}
@@ -326,7 +329,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   grow: { flexGrow: 1 },
   stretch: { alignSelf: 'stretch', flexDirection: 'row' },
-  possession: { flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: Spacing.sm, paddingTop: Spacing.xs },
+  possession: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingHorizontal: Spacing.sm, paddingTop: Spacing.xs },
   pad: { padding: Spacing.sm },
   clock: { margin: Spacing.sm, padding: Spacing.sm, borderRadius: Radius.md, borderWidth: 2, gap: Spacing.sm },
   clockTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

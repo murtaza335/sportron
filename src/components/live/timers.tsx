@@ -188,5 +188,5 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm, marginHorizontal: Spacing.sm, marginTop: Spacing.xs, paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: Radius.md, borderWidth: 1 },
   barTime: { fontSize: 30, lineHeight: 36, fontWeight: '900', fontVariant: ['tabular-nums'], minWidth: 72, textAlign: 'center' },
   resets: { flexDirection: 'row', gap: Spacing.xs },
-  timeout: { flexGrow: 1, minHeight: 52, paddingHorizontal: Spacing.md, borderRadius: Radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  timeout: { flex: 1, minWidth: 0, minHeight: 52, paddingHorizontal: Spacing.md, borderRadius: Radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
