@@ -1169,4 +1169,15 @@ const everySetting = (m, now, name) => {
   }
 }
 
+// ── Review fixes ─────────────────────────────────────────────────────────────
+{
+  eq(L.expectedBestOf('volleyball'), 5, 'volleyball always compares with the rounds');
+  eq(L.expectedBestOf('volleyball', null, { preset: 'volleyball_25_bo3' }), 3, 'with the organiser’s format');
+  eq(L.expectedBestOf('badminton'), null, 'no warning for a default nobody chose');
+  eq(L.expectedBestOf('table_tennis', null, { preset: 'table_tennis_11', bestOf: 3 }), 3, 'a saved best-of is compared');
+  eq(L.expectedBestOf('basketball'), null, 'not a set sport');
+  const row = (family) => ({ state: 'live', family, updated_at: new Date(T).toISOString(), summary: { clock: { running: true } } });
+  eq([L.isStale(row('sets'), T + 100000), L.isStale(row('timed'), T + 100000), L.isStale(row('sets'), T + 30000)], [true, false, false], 'silent set-sport scorer is still noticed');
+}
+
 console.log(`engine tests: ${passed} checks passed`);

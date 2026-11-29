@@ -12,7 +12,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useFlag } from '@/contexts/RemoteConfigContext';
 import { useTheme } from '@/hooks/use-theme';
 import { alert } from '@/lib/alert';
-import { describeRules, gameWord, PRESETS, presetsForSport, resolveRules, type Family, type LiveRules, type SetsRules } from '@/lib/live';
+import { describeRules, expectedBestOf, gameWord, PRESETS,presetsForSport, resolveRules, type Family, type LiveRules, type SetsRules } from '@/lib/live';
 import { friendlyTournamentError } from '@/lib/tournamentErrors';
 import { updateRound } from '@/services/tournaments';
 import { setModuleLiveRules } from '@/services/tournamentsLive';
@@ -309,6 +309,8 @@ export function ModuleRulesSection({
 
   if (!enabled) return null;
 
+  const roundsShouldBe = expectedBestOf(module.sport, module.sport_key, module.live_rules);
+
   const choosePreset = (id: string) => {
     const next = { ...PRESETS[id] } as LiveRules;
     if (next.family === 'sets' && next.serveOrder && doublesModule) {
@@ -348,8 +350,8 @@ export function ModuleRulesSection({
           }}
         />
       </View>
-      {rounds && (current.family === 'sets' || current.family === 'tennis') && module.status !== 'completed' && module.status !== 'cancelled' && (
-        <RoundsMismatch rounds={rounds} bestOf={current.bestOf} onSaved={onSaved} />
+      {rounds && roundsShouldBe != null && module.status !== 'completed' && module.status !== 'cancelled' && (
+        <RoundsMismatch rounds={rounds} bestOf={roundsShouldBe} onSaved={onSaved} />
       )}
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} height="92%">

@@ -232,6 +232,18 @@ function upgradeSavedDefaults(rules: LiveRules, saved: Record<string, unknown>, 
   }
 }
 
+/**
+ * The best-of the sport's own rules ask for, when that is worth comparing with a round's: the organiser saved one,
+ * or it is volleyball (3 or 2 sets to win is part of its rules, while new rounds start at best of 1). Null otherwise,
+ * so other sports are not warned about a default nobody chose.
+ */
+export function expectedBestOf(sport: string, sportKey?: string | null, liveRules?: Record<string, unknown> | null): number | null {
+  const r = resolveRules({ sport, sportKey, liveRules });
+  if (r.family !== 'sets' && r.family !== 'tennis') return null;
+  const chosen = typeof liveRules?.bestOf === 'number';
+  return chosen || (r.family === 'sets' && gameWord(r) === 'Set') ? r.bestOf : null;
+}
+
 /** "Set" or "Game" — also right for rules stored before `term` existed. */
 export function gameWord(r: { preset: string; term?: 'set' | 'game' }): 'Set' | 'Game' {
   const term = r.term ?? (r.preset.includes('volleyball') ? 'set' : 'game');

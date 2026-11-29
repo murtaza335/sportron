@@ -27,6 +27,7 @@ import { alert } from '@/lib/alert';
 import { haptics } from '@/lib/haptics';
 import {
   describeRules,
+  expectedBestOf,
   initSnapshot,
   newTimeline,
   resolveRules,
@@ -145,10 +146,7 @@ function LiveRoute() {
     [ctx.entries, match],
   );
   // The "best of" the sport's own rules ask for; the round's value wins, so the start sheet warns when they differ.
-  const sportRules = mod
-    ? resolveRules({ sport: mod.sport, sportKey: mod.sport_key, liveRules: mod.live_rules ?? null })
-    : null;
-  const sportBestOf = sportRules && (sportRules.family === 'sets' || sportRules.family === 'tennis') ? sportRules.bestOf : null;
+  const sportBestOf = mod ? expectedBestOf(mod.sport, mod.sport_key, mod.live_rules) : null;
 
   const openSlot = useCallback(
     async (rules: LiveRules, row: { seq: number; snapshot: Timeline['present']; summary: ReturnType<typeof summarize> }) => {

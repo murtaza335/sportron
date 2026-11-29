@@ -80,6 +80,9 @@ export function StartSheet({
   const mismatch = bestOf != null && sportBestOf != null && bestOf !== sportBestOf;
   const unit = rules.family === 'sets' ? gameWord(rules).toLowerCase() : 'set';
 
+  // Changing only the best-of keeps every other setting the sport manager chose.
+  const setBestOf = (n: number) => setRules((r) => (r.family === 'sets' || r.family === 'tennis' ? { ...r, bestOf: n } : r));
+
   const pickPreset = (id: string) => {
     setRules(resolve(id, hasBestOf ? (rules as { bestOf: number }).bestOf : null));
     setChanging(false);
@@ -112,7 +115,7 @@ export function StartSheet({
               {hasBestOf && (
                 <View style={styles.wrapRow}>
                   {(rules.family === 'tennis' ? [1, 3, 5] : [1, 3, 5, 7]).map((n) => (
-                    <Chip key={n} label={`Best of ${n}`} selected={(rules as { bestOf: number }).bestOf === n} onPress={() => setRules(resolve(rules.preset, n))} />
+                    <Chip key={n} label={`Best of ${n}`} selected={(rules as { bestOf: number }).bestOf === n} onPress={() => setBestOf(n)} />
                   ))}
                 </View>
               )}
@@ -146,7 +149,7 @@ export function StartSheet({
             <ThemedText>
               The sport’s rules say best of {sportBestOf}, but the round in the draw decides. To change every match of this round, edit it under Rounds & schedule.
             </ThemedText>
-            {!lockRules && <BarButton label={`Play this match best of ${sportBestOf}`} onPress={() => setRules(resolve(rules.preset, sportBestOf!))} />}
+            {!lockRules && <BarButton label={`Play this match best of ${sportBestOf}`} onPress={() => setBestOf(sportBestOf!)} />}
           </View>
         )}
 

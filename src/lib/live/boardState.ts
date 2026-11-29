@@ -64,6 +64,8 @@ export const STALE_MS = 90_000;
 
 export function isStale(m: LiveMatch, serverNowMs: number): boolean {
   if (m.state !== 'live' || !m.updated_at) return false;
-  if (m.summary?.clock?.running) return false;
+  // A running game clock needs no points to stay current. A set / match timer says nothing about the rallies, and
+  // the referee's phone re-sends it every 30 s, so silence there still means the scorer is gone.
+  if (m.summary?.clock?.running && m.family !== 'sets') return false;
   return serverNowMs - new Date(m.updated_at).getTime() > STALE_MS;
 }
