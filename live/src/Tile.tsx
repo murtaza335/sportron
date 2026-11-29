@@ -96,7 +96,7 @@ function TileView({ tile, next, display, offset, showFinal }: TileProps) {
 
   const s = m.summary;
   const serverNow = now + offset;
-  const clock = s.clock && live ? formatClock(viewerElapsed(s.clock, serverNow, m.updated_at ? Date.parse(m.updated_at) : serverNow), s.clock.dir, s.clock.limit_ms) : null;
+  const clock = s.clock && live ? formatClock(viewerElapsed(s.clock, serverNow, m.updated_at ? Date.parse(m.updated_at) : serverNow), s.clock.dir, s.clock.limit_ms, s.clock.tenths) : null;
   const stale = live && isStale(m, serverNow);
   const liveCount = tile.matches.filter((x) => x.state === 'live' || x.state === 'break').length;
   const w = final ? winnerOf(m) : null;

@@ -14,7 +14,7 @@ export function liveClockText(m: LiveMatch, serverOffsetMs: number, now: number)
   if (!c) return null;
   const updated = m.updated_at ? new Date(m.updated_at).getTime() : 0;
   const nowServer = now ? now + serverOffsetMs : updated; // before the first tick: show the pushed value as is
-  return formatClock(viewerElapsed(c, nowServer, updated), c.dir, c.limit_ms);
+  return formatClock(viewerElapsed(c, nowServer, updated), c.dir, c.limit_ms, c.tenths);
 }
 
 export const matchHeading = (m: LiveMatch): string => [m.module_name, m.round_name ?? m.code].filter(Boolean).join(' · ');

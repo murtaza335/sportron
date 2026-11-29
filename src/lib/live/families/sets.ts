@@ -1,4 +1,5 @@
-import { other, type Pair, type SetsAction, type SetsRules, type SetsSnapshot, type Side } from '../types';
+import { clockSet, clockStart, clockStop, clockSync, newClock } from '../clock';
+import { other, type Pair, type Pause, type SetsAction, type SetsRules, type SetsSnapshot, type Side } from '../types';
 
 export function initSets(rules: SetsRules, opts: { firstServer?: Side | null } = {}): SetsSnapshot {
   const first = rules.serve === 'none' ? null : (opts.firstServer ?? 'a');
@@ -127,6 +128,28 @@ export function serviceCall(s: SetsSnapshot, rules: SetsRules): ServiceCall | nu
   return null;
 }
 
+/**
+ * Which listed team member (0 or 1) "player N" of a pair is. The scorer swaps the pair when the other member
+ * serves or receives first.
+ */
+export function memberIndex(s: SetsSnapshot, side: Side, player: 1 | 2): 0 | 1 {
+  return (((player - 1) ^ (s.firstPlayer?.[side] ?? 0)) & 1) as 0 | 1;
+}
+
+const intervalPause = (at: number | undefined, seconds: number | null | undefined): Pause | null =>
+  at != null && seconds != null && seconds > 0 ? { kind: 'interval', side: null, startedAt: at, seconds } : null;
+
+/** Drop a countdown if there is one (play has resumed). */
+const withoutPause = (s: SetsSnapshot): SetsSnapshot => (s.pause ? { ...s, pause: null } : s);
+
+/** The set / match timer starts with the first rally. */
+function startTimerOnFirstRally(s: SetsSnapshot, rules: SetsRules, at: number | undefined): SetsSnapshot {
+  if (!rules.clock || at == null) return s;
+  const first = s.cur.a + s.cur.b === 0 && (rules.clock === 'set' || s.gameIndex === 0);
+  if (!first || s.setClock?.running) return s;
+  return { ...s, setClock: clockStart(s.setClock ?? newClock(at), at) };
+}
+
 /** Deciding game of table-tennis doubles: the first time a side reaches the change-of-ends score. */
 function swapPairAtChange(s: SetsSnapshot, rules: SetsRules): SetsSnapshot {
   if (rules.serveOrder !== 'table_tennis' || !rules.doubles || rules.changeEndsAt == null || !s.server) return s;
@@ -142,7 +165,7 @@ function withServer(s: SetsSnapshot, rules: SetsRules): SetsSnapshot {
   return s;
 }
 
-function startNextGame(s: SetsSnapshot, rules: SetsRules): SetsSnapshot {
+function startNextGame(s: SetsSnapshot, rules: SetsRules, at?: number): SetsSnapshot {
   if (s.state !== 'break') return s;
   let first: Side | null = s.firstServer;
   if (rules.serve === 'alternate_2' || rules.serve === 'alternate_5' || rules.serve === 'side_out') {
@@ -162,17 +185,22 @@ function startNextGame(s: SetsSnapshot, rules: SetsRules): SetsSnapshot {
       ...perGameState(rules),
       // A per-match allowance (table tennis) carries over to the next game.
       ...(rules.timeoutScope === 'match' && s.timeouts ? { timeouts: s.timeouts } : {}),
+      ...(s.pause ? { pause: null } : {}),
+      // A set timer starts from zero again; a match timer keeps running.
+      ...(rules.clock === 'set' && s.setClock ? { setClock: newClock(at ?? s.setClock.ref) } : {}),
     },
     rules,
   );
 }
 
-function finishGameIfWon(s: SetsSnapshot, rules: SetsRules): SetsSnapshot {
+function finishGameIfWon(s: SetsSnapshot, rules: SetsRules, at?: number): SetsSnapshot {
   const w = gameWinner(s.cur, rules, s.gameIndex);
   if (!w) return s;
   const setsWon = { ...s.setsWon, [w]: s.setsWon[w] + 1 };
   const games = [...s.games, s.cur];
   const done = setsWon[w] >= setsNeeded(rules);
+  const stopTimer = s.setClock?.running && (done || rules.clock === 'set') && at != null;
+  const pause = done ? null : intervalPause(at, rules.breakSeconds);
   return {
     ...s,
     games,
@@ -181,13 +209,49 @@ function finishGameIfWon(s: SetsSnapshot, rules: SetsRules): SetsSnapshot {
     state: done ? 'decided' : 'break',
     winner: done ? w : null,
     lastGameWinner: w,
+    ...(stopTimer ? { setClock: clockStop(s.setClock!, at!) } : {}),
+    ...(pause || s.pause ? { pause } : {}),
   };
 }
 
 export function reduceSets(s: SetsSnapshot, action: SetsAction, rules: SetsRules): SetsSnapshot {
   switch (action.t) {
     case 'nextGame':
-      return startNextGame(s, rules);
+      return startNextGame(s, rules, action.at);
+
+    case 'clockStart':
+      if (!rules.clock || s.state === 'decided' || s.setClock?.running) return s;
+      return { ...s, setClock: clockStart(s.setClock ?? newClock(action.at), action.at) };
+
+    case 'clockStop':
+      return s.setClock?.running ? { ...s, setClock: clockStop(s.setClock, action.at) } : s;
+
+    case 'clockSync':
+      return s.setClock?.running ? { ...s, setClock: clockSync(s.setClock, action.at) } : s;
+
+    case 'clockSet':
+      return rules.clock ? { ...s, setClock: clockSet(action.ms, action.at, !!s.setClock?.running) } : s;
+
+    case 'takeTimeout': {
+      const max = rules.timeoutsPerSet;
+      const taken = s.timeouts ?? { a: 0, b: 0 };
+      if (max == null || s.state !== 'live' || taken[action.side] >= max) return s;
+      const seconds = rules.timeoutSeconds;
+      return {
+        ...s,
+        timeouts: { ...taken, [action.side]: taken[action.side] + 1 },
+        ...(seconds ? { pause: { kind: 'timeout' as const, side: action.side, startedAt: action.at, seconds } } : {}),
+      };
+    }
+
+    case 'endPause':
+      return withoutPause(s);
+
+    case 'swapPlayers': {
+      if (!rules.doubles || !rules.serveOrder) return s;
+      const first = s.firstPlayer ?? { a: 0 as const, b: 0 as const };
+      return { ...s, firstPlayer: { ...first, [action.side]: first[action.side] === 0 ? 1 : 0 } };
+    }
 
     case 'setServer': {
       if (rules.serve === 'none') return s;
@@ -201,7 +265,8 @@ export function reduceSets(s: SetsSnapshot, action: SetsAction, rules: SetsRules
 
     case 'point': {
       if (s.state === 'decided') return s;
-      let st = s.state === 'break' ? startNextGame(s, rules) : s;
+      let st = s.state === 'break' ? startNextGame(s, rules, action.at) : s;
+      st = startTimerOnFirstRally(withoutPause(st), rules, action.at);
       const side = action.side;
 
       if (rules.serve === 'side_out') {
@@ -216,8 +281,9 @@ export function reduceSets(s: SetsSnapshot, action: SetsAction, rules: SetsRules
           return st;
         }
         st = { ...st, cur: { ...st.cur, [side]: st.cur[side] + 1 } };
-        return finishGameIfWon(st, rules);
+        return finishGameIfWon(st, rules, action.at);
       }
+      const leadBefore = Math.max(st.cur.a, st.cur.b);
 
       // Badminton doubles: the serving pair swaps courts when it wins the rally.
       if (st.rightPlayer && st.server === side) {
@@ -226,7 +292,12 @@ export function reduceSets(s: SetsSnapshot, action: SetsAction, rules: SetsRules
       st = { ...st, cur: { ...st.cur, [side]: st.cur[side] + 1 } };
       if (rules.serve === 'rally_winner') st = { ...st, server: side };
       st = swapPairAtChange(withServer(st, rules), rules);
-      return finishGameIfWon(st, rules);
+      // The mid-game interval starts when the first side reaches it.
+      if (rules.intervalAt != null && leadBefore < rules.intervalAt && st.cur[side] === rules.intervalAt) {
+        const pause = intervalPause(action.at, rules.intervalSeconds);
+        if (pause) st = { ...st, pause };
+      }
+      return finishGameIfWon(st, rules, action.at);
     }
 
     case 'unpoint': {
@@ -236,6 +307,9 @@ export function reduceSets(s: SetsSnapshot, action: SetsAction, rules: SetsRules
       if (st.rightPlayer && st.server === action.side) {
         st = { ...st, rightPlayer: { ...st.rightPlayer, [action.side]: partner(st.rightPlayer[action.side]) } };
       }
+      if (st.pause?.kind === 'interval' && rules.intervalAt != null && Math.max(st.cur.a, st.cur.b) < rules.intervalAt) {
+        st = { ...st, pause: null };
+      }
       return swapPairAtChange(withServer(st, rules), rules);
     }
 
@@ -244,7 +318,10 @@ export function reduceSets(s: SetsSnapshot, action: SetsAction, rules: SetsRules
       if (max == null || s.state !== 'live') return s;
       const taken = s.timeouts ?? { a: 0, b: 0 };
       const next = Math.max(0, Math.min(max, taken[action.side] + action.delta));
-      return next === taken[action.side] ? s : { ...s, timeouts: { ...taken, [action.side]: next } };
+      if (next === taken[action.side]) return s;
+      // Taking a timeout back also ends its countdown.
+      const ended = action.delta < 0 && s.pause?.kind === 'timeout' && s.pause.side === action.side;
+      return { ...s, timeouts: { ...taken, [action.side]: next }, ...(ended ? { pause: null } : {}) };
     }
   }
 }

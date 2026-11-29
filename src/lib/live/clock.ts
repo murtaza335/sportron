@@ -32,9 +32,21 @@ export function viewerElapsed(c: SummaryClock, serverNowMs: number, updatedAtMs:
   return c.running ? c.elapsed_ms + Math.max(0, serverNowMs - updatedAtMs) : c.elapsed_ms;
 }
 
-/** "12:34" (or "1:02:03" past an hour). Countdowns show the remaining time, floored at 0:00. */
-export function formatClock(elapsedMs: number, dir: 'up' | 'down', limitMs: number | null): string {
+/** Time left (ms) of a timeout / interval countdown at local time `at`. */
+export function pauseRemaining(p: { startedAt: number; seconds: number } | null | undefined, at: number): number {
+  return p ? Math.max(0, p.seconds * 1000 - Math.max(0, at - p.startedAt)) : 0;
+}
+
+/**
+ * "12:34" (or "1:02:03" past an hour). Countdowns show the remaining time, floored at 0:00.
+ * With `tenths`, the last minute of a countdown reads "59.9" … "0.0".
+ */
+export function formatClock(elapsedMs: number, dir: 'up' | 'down', limitMs: number | null, tenths = false): string {
   const ms = dir === 'down' && limitMs != null ? Math.max(0, limitMs - elapsedMs) : Math.max(0, elapsedMs);
+  if (tenths && dir === 'down') {
+    const t = Math.ceil(ms / 100);
+    if (t < 600) return `${Math.floor(t / 10)}.${t % 10}`;
+  }
   const total = dir === 'down' ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);

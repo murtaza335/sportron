@@ -836,4 +836,165 @@ const next = { t: 'nextPeriod' };
   eq([t.timeoutsPerSet, t.timeoutScope], [1, 'match'], 'old saved table tennis rules get the match timeout');
 }
 
+// ── Timers, countdowns, shot clock, players (PLAN-pro-scoreboards §5.2) ───────
+const T = 1_000_000;
+const ptAt = (side, at) => ({ t: 'point', side, at });
+{
+  // volleyball: set timer + 30 s timeout
+  const r = rules('volleyball_25');
+  let s = L.initSnapshot(r);
+  ok(!s.setClock, 'no timer before the first rally');
+  s = run(r, s, [ptAt('a', T)]);
+  eq([s.setClock.running, L.clockElapsed(s.setClock, T + 5000)], [true, 5000], 'set timer starts with the first rally');
+  s = run(r, s, [{ t: 'takeTimeout', side: 'b', at: T + 10000 }]);
+  eq([s.timeouts.b, s.pause.kind, s.pause.seconds], [1, 'timeout', 30], 'timeout counted and counting down');
+  eq(L.pauseRemaining(s.pause, T + 22000), 18000, '30 → 0 countdown');
+  const sum = L.summarize(s, r, { at: T + 22000 });
+  eq([sum.pause.remaining_ms, sum.pause.side, sum.clock.elapsed_ms], [18000, 'b', 22000], 'summary carries countdown and set duration');
+  ok(!L.summarize(s, r, { at: T + 41000 }).pause, 'an expired countdown is left out');
+  s = run(r, s, [{ t: 'takeTimeout', side: 'b', at: T + 50000 }]);
+  eq(run(r, s, [{ t: 'takeTimeout', side: 'b', at: T + 60000 }]).timeouts.b, 2, 'never more than 2 per set');
+  s = run(r, s, [ptAt('b', T + 61000)]);
+  eq(s.pause, null, 'a rally ends the countdown');
+  s = run(r, s, Array.from({ length: 24 }, (_, i) => ptAt('a', T + 100000 + i)));
+  eq([s.state, s.setClock.running], ['break', false], 'set timer stops when the set ends');
+  s = run(r, s, [{ t: 'nextGame', at: T + 200000 }]);
+  eq([s.setClock.running, s.setClock.elapsedMs, s.timeouts.b], [false, 0, 0], 'new set: timer at zero, timeouts back');
+  s = run(r, s, [ptAt('a', T + 210000)]);
+  eq(L.clockElapsed(s.setClock, T + 213000), 3000, 'second set timed on its own');
+}
+{
+  // badminton: match timer, interval at 11, break between games
+  const r = rules('badminton_21');
+  let s = L.initSnapshot(r);
+  s = run(r, s, Array.from({ length: 10 }, () => ptAt('a', T)));
+  ok(!s.pause, 'no interval at 10');
+  s = run(r, s, [ptAt('a', T + 1000)]);
+  eq([s.pause.kind, s.pause.seconds], ['interval', 60], 'interval at 11');
+  s = run(r, s, [ptAt('b', T + 70000)]);
+  eq(s.pause, null, 'play resumes');
+  s = run(r, s, Array.from({ length: 11 }, () => ptAt('b', T + 80000)));
+  ok(!s.pause, 'only the first side to 11 starts the interval');
+  s = run(r, s, Array.from({ length: 10 }, () => ptAt('a', T + 90000)));
+  eq([s.state, s.pause.seconds, s.setClock.running], ['break', 120, true], 'break between games; match timer keeps running');
+  s = run(r, s, [{ t: 'nextGame', at: T + 95000 }]);
+  eq([s.pause, s.setClock.running], [null, true], 'next game');
+  s = run(r, s, Array.from({ length: 21 }, () => ptAt('a', T + 100000)));
+  eq([s.state, s.setClock.running, s.pause ?? null], ['decided', false, null], 'timer stops with the match');
+  // the same match without timestamps still works (older actions)
+  const bare = run(r, L.initSnapshot(r), pts('a', 11));
+  ok(!bare.pause && !bare.setClock, 'actions without a time start no timers');
+}
+{
+  // table tennis timeout; doubles player order
+  const r = rules('table_tennis_11', { doubles: true });
+  let s = run(r, L.initSnapshot(r), [{ t: 'takeTimeout', side: 'a', at: T }]);
+  eq(s.pause.seconds, 60, 'table tennis timeout is one minute');
+  s = run(r, s, [{ t: 'timeout', side: 'a', delta: -1 }]);
+  eq([s.timeouts.a, s.pause], [0, null], 'taking it back ends the countdown');
+  eq(L.memberIndex(s, 'a', 1), 0, 'first listed member is player 1');
+  s = run(r, s, [{ t: 'swapPlayers', side: 'a' }]);
+  eq([L.memberIndex(s, 'a', 1), L.memberIndex(s, 'a', 2), L.memberIndex(s, 'b', 1)], [1, 0, 0], 'swapped pair');
+}
+{
+  // basketball: tenths, shot clock, breaks, timeout
+  eq(L.formatClock(540_500, 'down', 600_000, true), '59.5', 'tenths in the last minute');
+  eq(L.formatClock(540_000, 'down', 600_000, true), '1:00', 'exactly a minute');
+  eq(L.formatClock(540_040, 'down', 600_000, true), '1:00', 'just under a minute rounds up to 1:00');
+  eq(L.formatClock(599_950, 'down', 600_000, true), '0.1', 'tenths round up');
+  eq(L.formatClock(600_000, 'down', 600_000, true), '0.0', 'zero');
+  eq(L.formatClock(540_500, 'down', 600_000), '1:00', 'no tenths unless asked');
+  const r = rules('basketball_fiba');
+  let s = L.initSnapshot(r, { at: T });
+  eq(L.shotRemaining(s, T), 24000, 'shot clock ready');
+  s = run(r, s, [{ t: 'clockStart', at: T }]);
+  eq(L.shotRemaining(s, T + 4000), 20000, 'runs with the game clock');
+  s = run(r, s, [{ t: 'clockStop', at: T + 4000 }]);
+  eq(L.shotRemaining(s, T + 9000), 20000, 'stops with it');
+  s = run(r, s, [{ t: 'shotReset', to: 14, at: T + 9000 }]);
+  eq([L.shotRemaining(s, T + 20000), s.shot.base], [14000, 14], 'reset to 14 while stopped stays put');
+  s = run(r, s, [{ t: 'clockStart', at: T + 20000 }, { t: 'shotReset', to: 24, at: T + 22000 }]);
+  eq(L.shotRemaining(s, T + 25000), 21000, 'reset while running keeps running');
+  eq(L.shotRemaining(s, T + 90000), 0, 'never below zero');
+  const nearEnd = run(r, s, [{ t: 'clockSet', ms: 590_000, at: T + 25000 }]);
+  eq(L.shotVisible(nearEnd, r, T + 25000), false, 'blanked when the period has less time left');
+  eq(L.shotVisible(s, r, T + 25000), true, 'otherwise shown');
+  ok(L.summarize(s, r, { at: T + 25000 }).shot.remaining_ms === 21000, 'summary carries the shot clock');
+  s = run(r, s, [{ t: 'takeTimeout', side: 'a', at: T + 30000 }]);
+  eq([s.clock.running, s.shot.running, s.counters.a.timeouts, s.pause.seconds], [false, false, 1, 60], 'timeout stops both clocks');
+  s = run(r, s, [{ t: 'clockStart', at: T + 95000 }]);
+  eq(s.pause, null, 'restarting the clock ends the timeout');
+  s = run(r, s, [{ t: 'clockStop', at: T + 96000 }, { t: 'takeTimeout', side: 'a', at: T + 97000 }]);
+  eq(s.counters.a.timeouts, 2, 'second first-half timeout');
+  eq(run(r, s, [{ t: 'takeTimeout', side: 'a', at: T + 99000 }]).counters.a.timeouts, 2, 'no third in the first half');
+  s = run(r, s, [{ t: 'endPeriod', at: T + 100000 }]);
+  eq([s.pause.seconds, s.shot.running], [120, false], '2 minute interval after Q1');
+  s = run(r, s, [{ t: 'nextPeriod' }]);
+  eq([s.pause, s.shot.base, L.shotRemaining(s, T + 200000)], [null, 24, 24000], 'new quarter resets the shot clock');
+  s = run(r, s, [{ t: 'endPeriod', at: T + 300000 }]);
+  eq(s.pause.seconds, 900, '15 minute half-time');
+  eq(L.summarize(s, r, { at: T + 300000 }).clock.tenths, true, 'viewers know to show tenths');
+}
+{
+  // basketball players
+  const r = rules('basketball_fiba');
+  let s = L.initSnapshot(r, { at: T });
+  const pf = (delta = 1) => ({ t: 'playerFoul', side: 'a', player: 'p1', delta });
+  s = run(r, s, [pf(), { t: 'score', side: 'a', value: 3, player: 'p1' }]);
+  eq([s.players.p1, s.counters.a.fouls, s.scores.a], [{ s: 'a', f: 1, p: 3 }, 1, 3], 'player foul counts for the team; points credited');
+  s = run(r, s, [pf(), pf(), pf(), pf(), pf()]);
+  eq([s.players.p1.f, s.counters.a.fouls], [5, 5], 'five fouls is the maximum');
+  s = run(r, s, [{ t: 'score', side: 'a', value: -1, player: 'p1' }]);
+  eq(s.players.p1.p, 2, 'correction takes the point from the player');
+  s = run(r, s, [{ t: 'playerFoul', side: 'b', player: 'p2', delta: 1 }, { t: 'playerFoul', side: 'b', player: 'p2', delta: -1 }]);
+  ok(!('p2' in s.players) && s.counters.b.fouls === 0, 'players with nothing recorded are dropped');
+  const off = rules('basketball_fiba', { playerFouls: false });
+  const o = L.initSnapshot(off);
+  eq(run(off, o, [pf()]), o, 'ignored when player fouls are off');
+  ok(JSON.stringify(Array.from({ length: 24 }).reduce((x, _, i) => run(r, x, [{ t: 'playerFoul', side: 'a', player: `00000000-0000-0000-0000-0000000000${10 + i}`, delta: 1 }]), L.initSnapshot(r))).length < 4000, 'a full roster stays well inside the 8 KB snapshot limit');
+}
+{
+  // possession and undo behaviour
+  const r = rules('basketball_fiba');
+  let tl = L.newTimeline(L.initSnapshot(r, { at: T }));
+  const act = (a) => (tl = L.applyAction(tl, a, r));
+  act({ t: 'possession', side: 'a' });
+  eq(tl.present.possession, 'a', 'arrow set');
+  act({ t: 'clockStart', at: T });
+  act({ t: 'score', side: 'a', value: 2, at: T + 3000 });
+  act({ t: 'shotReset', to: 24, at: T + 5000 });
+  tl = L.undo(tl, T + 8000);
+  eq([tl.present.scores.a, tl.present.clock.running, L.shotRemaining(tl.present, T + 8000)], [0, true, 21000], 'undo keeps both clocks');
+  tl = L.undo(tl, T + 8000);
+  ok(!tl.present.possession, 'possession can be undone');
+  tl = L.newTimeline(L.initSnapshot(r, { at: T }));
+  act({ t: 'takeTimeout', side: 'a', at: T });
+  tl = L.undo(tl, T + 1000);
+  eq([tl.present.counters.a.timeouts, tl.present.pause ?? null], [0, null], 'undo a timeout');
+  tl = L.redo(tl, T + 2000);
+  eq(tl.present.pause.kind, 'timeout', 'redo brings the running countdown back');
+  tl = L.newTimeline(L.initSnapshot(r, { at: T }));
+  act({ t: 'clockStart', at: T });
+  act({ t: 'endPeriod', at: T + 600000 });
+  tl = L.undo(tl, T + 601000);
+  tl = L.redo(tl, T + 602000);
+  eq([tl.present.state, tl.present.clock.running], ['break', false], 'redoing end of period leaves the clock stopped');
+}
+{
+  // undo across a set end keeps the set timer honest
+  const r = rules('volleyball_25');
+  let tl = L.newTimeline(L.initSnapshot(r));
+  const act = (a) => (tl = L.applyAction(tl, a, r));
+  for (let i = 0; i < 25; i++) act(ptAt('a', T + i * 1000));
+  eq(tl.present.setClock.running, false, 'stopped at set end');
+  tl = L.undo(tl, T + 60000);
+  eq([tl.present.state, tl.present.setClock.running, L.clockElapsed(tl.present.setClock, T + 60000)], ['live', true, 60000], 'undoing set point resumes the real set duration');
+  tl = L.redo(tl, T + 61000);
+  eq([tl.present.state, tl.present.setClock.running], ['break', false], 'redo stops it again');
+  let u = L.newTimeline(L.initSnapshot(r));
+  u = L.applyAction(u, ptAt('a', T), r);
+  u = L.undo(u, T + 1000);
+  ok(u.present.cur.a === 0 && u.present.setClock.running, 'undoing the first point does not stop a started set');
+}
+
 console.log(`engine tests: ${passed} checks passed`);
