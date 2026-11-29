@@ -22,6 +22,7 @@ const FIELD_LABELS: Record<string, string> = {
   min_version: 'Version must look like 1.2.3.',
   store_url: 'Store link must be empty or start with https://.',
   enabled: 'Invalid value.',
+  duration: 'A pause can last from 1 minute to 7 days.',
   settings: 'Invalid request.',
   title: 'Title is required (max 80).',
   body: 'Body is too long (max 400).',

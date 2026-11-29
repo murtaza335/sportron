@@ -101,7 +101,7 @@ src/
 └── constants/theme.ts          # Design tokens (colors, spacing, radius)
 
 supabase/
-├── migrations/                 # 002 … 145 (next = 146) + a few un-numbered early files. schema.sql is STALE (only a few tables) — migrations are the source of truth
+├── migrations/                 # 002 … 146 (next = 147) + a few un-numbered early files. schema.sql is STALE (only a few tables) — migrations are the source of truth
 └── functions/                  # send-notification, send-chat-notification, streak-cron, community-engagement-cron, _shared/fcm.ts (cloudinary-destroy is an empty folder)
 ```
 
@@ -411,6 +411,11 @@ tournament_entries / tournament_rounds / tournament_matches   -- migration 084 (
 - **Client**: flag **`organizations`** (OFF); routes `/organize*` and `/score` (login-gated); `components/organize/`, `services/organizations.ts`, `lib/organizeSports.ts` (guided creation defaults, tests `docs/organizations/wizard-tests.cjs`); projector `live/` serves `/s/<code>`
 - Tests: `docs/organizations/sql-tests.sql` + `sql-tests-scorers.sql` (via `docs/tournaments/local-db/run.sh`)
 
+### 19. Pause all pushes (migration 146)
+- Super admins stop **every** push from the admin panel *Settings* → *Push notifications* (15 min … 24 h, or until resumed). State: `site_config.push_pause {enabled, until}`; a timed pause expires by itself. RPCs `admin_get_push_pause` / `admin_set_push_pause(p_paused, p_minutes ≤ 10080, p_note)`
+- Enforced by `_push_paused()` at the top of both trigger functions `notify_fcm_push` and `notify_chat_fcm_push` (**keep that check when redefining them**; any new push path needs it too). Chat messages and inbox rows are still saved; skipped pushes are dropped, never replayed. No app or edge function change
+- Tests: `docs/admin-panel/sql-tests-push-pause.sql` (local harness only)
+
 ### Notification Types
 See `NotificationType` in `src/types/index.ts` (43 types, `match_pending` … `tournament_module_completed`; `session_chat_message`/`session_chat_reply`/`community_chat_message`/`community_chat_reply` are FCM-only and never stored in `in_app_notifications`). The DB `in_app_notifications.type` check constraint (migrations 008/014/034/071/077/079/082/088) is the source of truth for stored types and also allows `member_joined`, `community_engagement` and `new_community`, which are **not** in the TS union yet — **adding any new notification type requires a migration extending that check constraint** (a past bug: streak types were inserted before the constraint allowed them, fixed in 071).
 
@@ -429,7 +434,7 @@ See `NotificationType` in `src/types/index.ts` (43 types, `match_pending` … `t
 - Every `SECURITY DEFINER` function must start with an `auth.uid()` guard (049). New RPCs: `RETURNS TABLE (...)` with explicit columns, not `SETOF RECORD` (074/076 fixed "materialize mode required")
 - Defense in depth lives in DB triggers/RLS, not just UI (e.g. 044 closed a self-promote-to-admin hole, 061 validates match participants, 063 forces session `expires_at`). Don't rely on client checks
 - Migration `056_future_restrict_community_members_rls.sql` is intentionally **not applied** until all installed builds use `get_community_admin_ids`
-- `supabase/schema.sql` is stale — use the numbered migrations as the schema history. Next migration number: **146**
+- `supabase/schema.sql` is stale — use the numbered migrations as the schema history. Next migration number: **147**
 
 ### Server-side hardening (migrations 098–119 — see `bugreport.md`)
 - **Guards live in the DB, silently or loudly**: `guard_commitment_write` (100: state machine + capacity + feedback rules, error codes `SESSION_FULL`/`NOT_ALLOWED`/…), `guard_community_match_update` + forced-pending inserts (101), `guard_session_write` (110: date/participant limits, no delete with accepted participants), `guard_profile_protected_columns` (105: streak/completed counters are **trigger-owned**, client writes are silently reverted — `updateStreak()` now just calls `record_streak_activity`), `guard_community_member_stats` (112), chat sender snapshot/identity triggers (106) and reply/length rules (111), username/bio rules (116) and Cloudinary-only image URLs (113) validated **on change only** — never add a `CHECK` (even `NOT VALID`) on legacy-capable columns: it is evaluated on every UPDATE of the row and would block unrelated updates.

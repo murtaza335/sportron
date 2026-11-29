@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { rpc, type BroadcastAudience, type BroadcastRow } from '../lib/rpc';
+import { Link } from 'react-router-dom';
+import { rpc, type BroadcastAudience, type BroadcastRow, type PushPause } from '../lib/rpc';
 import { errorText } from '../lib/errors';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmDialog';
+import { pushPauseText } from '../components/PushPauseCard';
 
 const SPORTS = [
   'table_tennis', 'badminton', 'tennis', 'squash', 'pickleball', 'football',
@@ -33,6 +35,11 @@ export function Broadcasts() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  const [pause, setPause] = useState<PushPause | null>(null);
+  // If this check fails (e.g. migration 146 not applied) there is no pause to warn about.
+  const checkPause = useCallback(() => rpc.getPushPause().catch(() => null), []);
+  useEffect(() => { void checkPause().then(setPause); }, [checkPause]);
+
   const target = (): BroadcastAudience => ({
     audience,
     sport: audience === 'sport' ? sport : null,
@@ -56,6 +63,8 @@ export function Broadcasts() {
     setBusy(true);
     try {
       const n = await rpc.countBroadcastAudience(target());
+      const paused = await checkPause();
+      setPause(paused);
       const res = await confirm({
         title: `Send to ${n} ${n === 1 ? 'person' : 'people'}?`,
         body: (
@@ -64,7 +73,9 @@ export function Broadcasts() {
             <br />
             {body}
             <br />
-            This is a push notification and cannot be recalled.
+            {paused?.active
+              ? 'Push notifications are paused: this will only appear in the Activity inbox, and no push will be sent, now or later.'
+              : 'This is a push notification and cannot be recalled.'}
           </>
         ),
         confirmLabel: 'Send now',
@@ -90,6 +101,11 @@ export function Broadcasts() {
         Send a push notification (also saved in the Activity inbox) to everyone, to players interested in a sport,
         or to a community&apos;s members. Players who turned notifications off won&apos;t get the push.
       </p>
+      {pause?.active && (
+        <div className="banner banner-warn">
+          {pushPauseText(pause)} A broadcast sent now reaches the Activity inbox only. <Link to="/settings">Change in Settings</Link>
+        </div>
+      )}
       <form className="card" onSubmit={send}>
         <label className="field"><span>Title (max 60)</span>
           <input value={title} maxLength={60} required onChange={(e) => setTitle(e.target.value)} /></label>

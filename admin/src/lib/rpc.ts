@@ -243,6 +243,11 @@ export interface UsageStatus {
   rows: Record<string, number>;
 }
 
+export interface PushPause {
+  active: boolean;
+  until: string | null;
+}
+
 export const rpc = {
   usageStatus: () => call<UsageStatus>('admin_usage_status'),
   usageSetTracking: (enabled: boolean, note?: string) => call<void>('admin_set_usage_tracking', { p_enabled: enabled, p_note: note ?? null }),
@@ -267,6 +272,9 @@ export const rpc = {
   getSiteConfig: () => call<SiteConfigRow[]>('admin_get_site_config'),
   setMaintenance: (enabled: boolean, message: string, note?: string) =>
     call<void>('admin_set_maintenance', { p_enabled: enabled, p_message: message, p_note: note || null }),
+  getPushPause: () => call<PushPause>('admin_get_push_pause'),
+  setPushPause: (paused: boolean, minutes: number | null, note?: string) =>
+    call<PushPause>('admin_set_push_pause', { p_paused: paused, p_minutes: minutes, p_note: note || null }),
   getGuestMode: () => call<{ enabled: boolean }>('admin_get_guest_mode'),
   setGuestMode: (enabled: boolean, note?: string) =>
     call<void>('admin_set_guest_mode', { p_enabled: enabled, p_note: note || null }),
