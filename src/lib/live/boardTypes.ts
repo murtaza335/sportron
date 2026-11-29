@@ -128,6 +128,8 @@ export interface LiveMatchDetail extends LiveMatch {
   rules: LiveRules;
   scorer_id: string | null;
   server_now: string;
+  /** The organiser's scoreboard look (migration 147). */
+  board_style?: BoardSettings | null;
 }
 
 /** The raw `tournament_live_scores` row (returned by live_start_match). */

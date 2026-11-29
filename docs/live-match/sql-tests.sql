@@ -1,5 +1,5 @@
 -- docs/live-match/sql-tests.sql
--- Live match scoring DB tests (migration 133). Run AFTER applying migrations 084..133.
+-- Live match scoring DB tests (migrations 133, 147). Run AFTER applying migrations 084..147.
 -- Run with: docs/tournaments/local-db/run.sh  (it is listed there), or paste into the SQL editor.
 -- The single DO block ends by raising "ALL TESTS PASSED — rolled back, nothing saved": that "error" IS success.
 -- NOTE: the editor runs as the table owner, so grants/RLS are not exercised here; permissions are tested through
@@ -72,6 +72,7 @@ do $$
 declare
   v_ids uuid[]; v_t uuid; v_t2 uuid; v_draft uuid; v_m uuid; v_vm uuid;
   v_m1 uuid; v_m2 uuid; v_code text; v_board jsonb; v_res jsonb; v_next int; v_n int;
+  v_bad text; v_e uuid; v_bm uuid; v_bmatch uuid;
   v_rules constant jsonb := '{"family":"sets","preset":"badminton_21","points_to_win":21}'::jsonb;
   v_snap jsonb := '{"state":"live","games":[],"cur":{"a":0,"b":0}}'::jsonb;
   v_sum jsonb := '{"a":"0","b":"0","line":"Game 1","state_label":"LIVE"}'::jsonb;
@@ -352,6 +353,93 @@ begin
                       and not has_function_privilege('anon', 'public.get_live_tournament_board(uuid)', 'execute')
                       and has_function_privilege('authenticated', 'public.live_push_score(uuid,bigint,jsonb,jsonb)', 'execute'),
                       'only get_live_board is anon-callable; writes are authenticated-only');
+
+  -- ── professional scoreboards (migration 147) ────────────────────────────────
+  perform lv_test.chk((select enabled from public.feature_flags where key = 'pro_scoreboards') = false, 'pro_scoreboards flag seeded OFF');
+  perform lv_test.as_user('admin');
+  perform public.set_tournament_live_public(v_t, true);
+
+  -- organiser look settings
+  perform lv_test.chk(public.set_tournament_live_display(v_t, '{"board":{"theme":"light","name_scale":160,"score_scale":70,"clock_scale":100,"name_style":"short","uppercase":false,"colors":{"a":"blue","b":null},"show":{"serve":false,"players":true}}}')
+                      -> 'board' ->> 'theme' = 'light', 'a full board setting is saved');
+  perform lv_test.chk(public.set_tournament_live_display(v_t, '{"show_court":false}') -> 'board' ->> 'name_scale' = '160', 'other patches keep the board setting');
+  perform public.set_tournament_live_display(v_t, '{"show_court":true}');
+  perform lv_test.chk(public.set_tournament_live_display(v_t, format('{"board":{"modules":{"%s":{"theme":"modern"}}}}', v_m)::jsonb)
+                      #>> array['board','modules',v_m::text,'theme'] = 'modern', 'per-sport override saved');
+  foreach v_bad in array array[
+    '{"board":[]}', '{"board":{"theme":"neon"}}', '{"board":{"name_scale":161}}', '{"board":{"score_scale":150}}',
+    '{"board":{"clock_scale":99.5}}', '{"board":{"name_scale":"100"}}', '{"board":{"name_style":"tiny"}}', '{"board":{"uppercase":"yes"}}',
+    '{"board":{"colors":{"c":"blue"}}}', '{"board":{"colors":{"a":"pink"}}}', '{"board":{"show":{"ads":true}}}',
+    '{"board":{"show":{"serve":1}}}', '{"board":{"html":"<x>"}}', '{"board":{"modules":{"nope":{}}}}',
+    '{"board":{"modules":{"00000000-0000-0000-0000-000000000000":{"modules":{}}}}}'] loop
+    perform lv_test.expect_err(format('select public.set_tournament_live_display(%L, %L::jsonb)', v_t, v_bad),
+                               'FIELD_INVALID', 'rejected board setting ' || v_bad);
+  end loop;
+  perform lv_test.expect_err(format('select public.set_tournament_live_display(%L, %L::jsonb)', v_t,
+    (select jsonb_build_object('board', jsonb_build_object('modules', jsonb_object_agg(gen_random_uuid()::text, '{}'::jsonb))) from generate_series(1, 31))),
+    'FIELD_INVALID', 'too many per-sport overrides');
+  perform lv_test.as_user('stranger');
+  perform lv_test.expect_err(format('select public.set_tournament_live_display(%L, %L::jsonb)', v_t, '{"board":{}}'), 'NOT_ALLOWED', 'only organisers change the look');
+
+  -- short names
+  select entry_a_id into v_e from public.tournament_matches where id = v_m2;
+  perform lv_test.expect_err(format('select public.set_entry_short_name(%L, %L)', v_e, 'HAX'), 'NOT_ALLOWED', 'stranger cannot rename on the scoreboard');
+  perform lv_test.as_anon();
+  perform lv_test.expect_err(format('select public.set_entry_short_name(%L, %L)', v_e, 'HAX'), 'NOT_ALLOWED', 'anon cannot rename');
+  perform lv_test.as_user('admin');
+  perform lv_test.chk(public.set_entry_short_name(v_e, '  NUST   A ') = 'NUST A', 'short name trimmed and tidied');
+  perform lv_test.expect_err(format('select public.set_entry_short_name(%L, %L)', v_e, repeat('x', 15)), 'FIELD_INVALID', 'short name length capped');
+  perform lv_test.chk((select count(*) from public.get_module_short_names(v_m) where entry_id = v_e and short_name = 'NUST A') = 1, 'short names are readable');
+  update public.tournament_entries set seed = seed where id = v_e;
+  perform lv_test.chk((select short_name from public.tournament_entries where id = v_e) = 'NUST A', 'unrelated updates leave it alone');
+
+  -- what the boards carry
+  perform public.live_start_match(v_m2, 'dev-a', true, null, '{"family":"sets","preset":"badminton_21"}', v_snap, v_sum);
+  insert into public.tournament_entry_members (entry_id, module_id, tournament_id, name, squad_number, field_values)
+  values (v_e, v_m, v_t, 'Pair One', 7, '{"phone":"03009999999","cms_id":"SECRET-1"}'),
+         (v_e, v_m, v_t, 'Pair Two', 9, '{"phone":"03008888888"}');
+  select live_code into v_code from public.tournaments where id = v_t;
+  perform lv_test.as_anon();
+  v_board := public.get_live_board(v_code);
+  select x into v_res from jsonb_array_elements(v_board -> 'live') x where x ->> 'match_id' = v_m2::text;
+  perform lv_test.chk(v_board ->> 'pro_boards' = 'false' and v_board -> 'display' -> 'board' is not null, 'board says whether new scoreboards are on, with the look');
+  perform lv_test.chk(v_res -> 'rules' ->> 'preset' = 'badminton_21', 'live matches carry their rules');
+  perform lv_test.chk(v_res -> 'a' ->> 'short' = 'NUST A', 'board carries the short name');
+  perform lv_test.chk(jsonb_array_length(v_res -> 'a' -> 'players') = 2 and v_res -> 'a' -> 'players' -> 0 ->> 'name' = 'Pair One', 'doubles pair listed');
+  perform lv_test.chk(v_board::text !~ '0300|SECRET|cms_id|phone|example\.com', 'projector board still has no private fields');
+
+  -- the organiser switches players off: they disappear server-side
+  perform lv_test.as_user('admin');
+  perform public.set_tournament_live_display(v_t, '{"board":{"show":{"players":false}}}');
+  perform lv_test.as_anon();
+  select x into v_res from jsonb_array_elements(public.get_live_board(v_code) -> 'live') x where x ->> 'match_id' = v_m2::text;
+  perform lv_test.chk(not (v_res -> 'a') ? 'players', 'players omitted when switched off');
+  perform lv_test.as_user('admin');
+  v_res := public.get_live_match(v_m2);
+  perform lv_test.chk(jsonb_array_length(v_res -> 'a' -> 'players') = 2 and v_res -> 'board_style' -> 'show' ->> 'players' = 'false',
+                      'signed-in match read keeps the roster and the look');
+
+  -- basketball rosters need an explicit opt-in on the projector
+  v_bm := lv_test.mk_module(v_t, 'Hoops', 'basketball');
+  v_bmatch := lv_test.match_of(v_bm, 1);
+  select entry_a_id into v_e from public.tournament_matches where id = v_bmatch;
+  perform public.live_start_match(v_bmatch, 'dev-a', false, null, '{"family":"timed","preset":"basketball_fiba"}', v_snap, v_sum);
+  insert into public.tournament_entry_members (entry_id, module_id, tournament_id, name, squad_number) values (v_e, v_bm, v_t, 'Hoop One', 4), (v_e, v_bm, v_t, 'Hoop Two', 5);
+  perform public.set_tournament_live_display(v_t, '{"board":{}}');
+  perform lv_test.as_anon();
+  select x into v_res from jsonb_array_elements(public.get_live_board(v_code) -> 'live') x where x ->> 'match_id' = v_bmatch::text;
+  perform lv_test.chk(not (v_res -> 'a') ? 'players', 'basketball roster hidden by default on the projector');
+  perform lv_test.as_user('admin');
+  perform public.set_tournament_live_display(v_t, format('{"board":{"modules":{"%s":{"show":{"players":true}}}}}', v_bm)::jsonb);
+  perform lv_test.as_anon();
+  select x into v_res from jsonb_array_elements(public.get_live_board(v_code) -> 'live') x where x ->> 'match_id' = v_bmatch::text;
+  perform lv_test.chk(jsonb_array_length(v_res -> 'a' -> 'players') = 2, 'basketball roster shown once switched on for the sport');
+  update public.feature_flags set enabled = true where key = 'pro_scoreboards';
+  perform lv_test.chk(public.get_live_board(v_code) ->> 'pro_boards' = 'true', 'flag reaches the projector');
+  perform lv_test.chk(not has_function_privilege('anon', 'public.set_entry_short_name(uuid,text)', 'execute')
+                      and not has_function_privilege('anon', 'public.get_module_short_names(uuid)', 'execute')
+                      and not has_function_privilege('authenticated', 'public._live_players(uuid)', 'execute'),
+                      'new functions are not exposed');
 
   raise exception 'ALL TESTS PASSED — rolled back, nothing saved';
 end $$;
