@@ -1,6 +1,6 @@
 # Professional scoreboards — volleyball, basketball, badminton, table tennis
 
-Status: **Draft 1 for owner review. Nothing has been built yet.** Next migration number: **147**.
+Status: **Approved, in build** (owner answers in §8). Migration: **147**. Build log: §9.
 Builds on [`PLAN.md`](PLAN.md) (live scoring, migration 133) and organizations step F (NUST sport rules).
 
 Sources checked:
@@ -245,11 +245,26 @@ New **optional** fields only, so snapshots and rules from older builds still loa
 
 ---
 
-## 8. Questions for the owner
+## 8. Owner decisions (2026-11-30)
 
-1. **Shot clock:** can one person run the game clock **and** the shot clock on one phone at NUST, or do you want a separate "shot clock operator" phone (more work)?
-2. **Basketball player fouls (B12):** needed for this event, or can it wait for phase 3?
-3. **Cards** in badminton / table tennis (D7 / T7): needed?
-4. **Volleyball best-of:** should "Sets to win" on the module **override** the round's best-of, or only warn when they disagree (current plan: warn)?
-5. **Theme default:** Classic LED (as in the reference image) for all four sports, or only for volleyball and basketball?
-6. **Size controls:** per tournament only, or also per screen / TV (phase 2)?
+| # | Question | Decision |
+|---|---|---|
+| 1 | Shot clock | **One phone** runs the game clock and the shot clock |
+| 2 | Basketball player fouls | **Build now** (fouls 1–5 with the 5th in red, and points per player) |
+| 3 | Racket-sport cards | Later (not selected) |
+| 4 | Volleyball best-of | **The round wins**; show a clear warning when the sport rules disagree |
+| 5 | Default look | **Classic LED for all four sports** |
+| 6 | Per-TV size settings | Later (not selected) |
+
+Also left for later: table-tennis expedite system (T6).
+
+### Changes to the design made while building
+- New engine rules are **new keys** (`otFoulsCarry`, `timeoutScope`, …) and never new values of existing keys, so an
+  older app build that reads rules saved by a newer one keeps behaving as it did.
+- Short names are written by their own RPC (`set_entry_short_name`) instead of a new parameter on the entry RPCs, so no
+  existing function signature changes.
+- Scoreboards are drawn from one pure layout (a list of shapes on a 1600 × 900 canvas) rendered as SVG by both the
+  projector and the app, so the organiser's preview is exactly what the hall shows. The seven-segment digits are drawn
+  as shapes; no font file is needed.
+
+## 9. Build log
