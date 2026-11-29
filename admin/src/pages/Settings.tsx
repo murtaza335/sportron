@@ -3,6 +3,7 @@ import { rpc } from '../lib/rpc';
 import { errorText } from '../lib/errors';
 import { useToast } from '../components/Toast';
 import { useConfirm } from '../components/ConfirmDialog';
+import { PushPauseCard } from '../components/PushPauseCard';
 
 const SEMVER = /^\d+\.\d+\.\d+$/;
 
@@ -157,7 +158,10 @@ export function Settings() {
   return (
     <>
       <h1>Settings</h1>
-      <p className="muted">Changes reach app users on their next launch (the app only checks at startup).</p>
+
+      <PushPauseCard />
+
+      <p className="muted">The settings below reach app users on their next launch (the app only checks at startup).</p>
 
       <h2>Maintenance</h2>
       <form className="card" onSubmit={saveMaintenance}>
