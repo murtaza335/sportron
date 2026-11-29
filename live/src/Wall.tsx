@@ -108,7 +108,7 @@ export function Wall({ board, offset, status, params }: { board: LiveBoard; offs
       ) : (
         <main className="grid" style={{ gridTemplateColumns: `repeat(${g.cols}, 1fr)`, gridTemplateRows: `repeat(${g.rows}, 1fr)` }}>
           {current.map((t) => (
-            <Tile key={t.key} tile={t} next={t.pinned || !t.matches.length ? nextFor(t.key) : null} display={display} offset={offset} showFinal={showFinal(t.matches[0])} />
+            <Tile key={t.key} tile={t} next={t.pinned || !t.matches.length ? nextFor(t.key) : null} display={display} offset={offset} showFinal={showFinal(t.matches[0])} pro={!!board.pro_boards} />
           ))}
         </main>
       )}
