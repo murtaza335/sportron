@@ -91,6 +91,61 @@ export function resolveBoardStyle(settings: BoardSettings | null | undefined, mo
   return moduleId ? merge(all, settings?.modules?.[moduleId]) : all;
 }
 
+// ─── Editing (organiser's phone) ─────────────────────────────────────────────
+
+/** Sports that have a professional board. */
+export type BoardSport = 'volleyball' | 'basketball' | 'badminton' | 'table_tennis';
+
+export function boardSportOf(sport: string, sportKey?: string | null): BoardSport | null {
+  const key = sport === 'other' && sportKey ? sportKey : sport;
+  if (key === 'beach_volleyball') return 'volleyball';
+  return key === 'volleyball' || key === 'basketball' || key === 'badminton' || key === 'table_tennis' ? key : null;
+}
+
+const RACKET_PARTS: [BoardPart, string][] = [
+  ['serve', 'Who is serving'], ['timeouts', 'Used timeout (T)'], ['sets', 'Game scores'], ['clock', 'Match time'],
+  ['countdown', 'Interval countdown'], ['players', 'Both players’ names in doubles'],
+];
+
+/** The parts a sport's board has, with the organiser-facing label. */
+export const PARTS_BY_SPORT: Record<BoardSport, [BoardPart, string][]> = {
+  volleyball: [['serve', 'Serve lights'], ['timeouts', 'Timeouts left'], ['sets', 'Set scores and sets won'], ['clock', 'Set time'], ['countdown', 'Timeout countdown']],
+  basketball: [
+    ['fouls', 'Team fouls'], ['timeouts', 'Timeouts'], ['shot_clock', 'Shot clock'], ['possession', 'Possession arrow'], ['sets', 'Score by quarter'],
+    ['clock', 'Game clock'], ['countdown', 'Timeout and break countdown'], ['players', 'Player names, fouls and points'],
+  ],
+  badminton: RACKET_PARTS.filter(([part]) => part !== 'timeouts'), // badminton has no timeouts
+  table_tennis: RACKET_PARTS,
+};
+
+/** Whether a part shows for a sport with this style (player lists are off by default for basketball only). */
+export const partShown = (style: BoardStyle, part: BoardPart, sport: BoardSport): boolean =>
+  part === 'players' ? (style.show.players ?? sport !== 'basketball') : style.show[part];
+
+const mergeOverrides = (base: BoardOverrides, patch: BoardOverrides): BoardOverrides => ({
+  ...base,
+  ...patch,
+  ...(patch.colors ? { colors: { ...base.colors, ...patch.colors } } : {}),
+  ...(patch.show ? { show: { ...base.show, ...patch.show } } : {}),
+});
+
+/** The new settings after the organiser changes something, for the whole tournament or one sport. */
+export function changeBoard(settings: BoardSettings, moduleId: string | null, patch: BoardOverrides): BoardSettings {
+  if (!moduleId) return mergeOverrides(settings, patch);
+  const modules = { ...(settings.modules ?? {}) };
+  modules[moduleId] = mergeOverrides(modules[moduleId] ?? {}, patch);
+  return { ...settings, modules };
+}
+
+/** Back to the defaults: one sport follows the tournament again, or the tournament-wide look is cleared. */
+export function resetBoard(settings: BoardSettings, moduleId: string | null): BoardSettings {
+  if (!moduleId) return settings.modules ? { modules: settings.modules } : {};
+  const modules = { ...(settings.modules ?? {}) };
+  delete modules[moduleId];
+  const { modules: _drop, ...rest } = settings;
+  return Object.keys(modules).length ? { ...rest, modules } : rest;
+}
+
 export interface Palette {
   bg: string;
   panel: string;

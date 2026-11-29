@@ -3,3 +3,4 @@ export * from './style';
 export * from './shapes';
 export * from './model';
 export * from './layout';
+export * from './sample';

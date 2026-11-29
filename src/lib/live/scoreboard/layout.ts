@@ -324,9 +324,10 @@ function racket(c: Ctx) {
     if (showPair) {
       side.pair!.forEach((player, i) => {
         const text = cased(c, player.name);
-        write(c, player.serving ? `● ${text}` : text, nameX, mid - 52 + i * 104, Math.min(92, 62 * NAME(c)), player.serving ? p.clock : p.text, {
+        const serving = show.serve && player.serving;
+        write(c, serving ? `● ${text}` : text, nameX, mid - 52 + i * 104, Math.min(92, 62 * NAME(c)), serving ? p.clock : p.text, {
           anchor: 'start',
-          weight: player.serving ? 900 : 700,
+          weight: serving ? 900 : 700,
           maxWidth: width,
           minSize: 26,
         });

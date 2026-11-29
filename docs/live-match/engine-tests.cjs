@@ -1140,4 +1140,33 @@ const everySetting = (m, now, name) => {
   ok(L.boardModel(boardRow({ ...r, clock: undefined }, oldSnap, { a: 'A', b: 'B' }), T).clock === null, 'older matches simply have no clock');
 }
 
+// ── Organiser editing and preview ────────────────────────────────────────────
+{
+  let s = L.changeBoard({}, null, { name_scale: 120, show: { serve: false } });
+  s = L.changeBoard(s, null, { show: { sets: false }, colors: { a: 'blue' } });
+  s = L.changeBoard(s, null, { colors: { b: 'teal' } });
+  eq([s.name_scale, s.show, s.colors], [120, { serve: false, sets: false }, { a: 'blue', b: 'teal' }], 'changes merge');
+  s = L.changeBoard(s, 'm1', { theme: 'light' });
+  eq([s.theme, s.modules.m1], [undefined, { theme: 'light' }], 'a sport change leaves the tournament look alone');
+  eq(L.resetBoard(s, 'm1').modules, undefined, 'reset one sport');
+  eq(L.resetBoard(s, null), { modules: { m1: { theme: 'light' } } }, 'reset the tournament look keeps sport overrides');
+  eq(L.boardSportOf('other', 'beach_volleyball'), 'volleyball', 'beach volleyball uses the volleyball board');
+  eq(L.boardSportOf('football'), null, 'no board for other sports');
+  eq([L.partShown(L.resolveBoardStyle({}), 'players', 'basketball'), L.partShown(L.resolveBoardStyle({}), 'players', 'badminton')], [false, true], 'player lists default');
+  for (const sport of Object.keys(L.PARTS_BY_SPORT)) {
+    const sample = L.sampleBoardMatch(sport, T);
+    const model = L.boardModel(sample.match, sample.now);
+    eq(model.kind, sport === 'table_tennis' || sport === 'badminton' ? 'racket' : sport, `preview board for ${sport}`);
+    ok(model.state === 'live', `${sport} preview is mid-match`);
+    everySetting(sample.match, sample.now, `preview ${sport}`);
+    // every part the organiser can switch off really changes the picture
+    for (const [part] of L.PARTS_BY_SPORT[sport]) {
+      const on = L.boardPicture(model, L.resolveBoardStyle({ show: { [part]: true } }));
+      const off = L.boardPicture(model, L.resolveBoardStyle({ show: { [part]: false } }));
+      const paused = part === 'countdown';
+      if (!paused) ok(JSON.stringify(on.shapes) !== JSON.stringify(off.shapes), `${sport}: switching ${part} off changes the board`);
+    }
+  }
+}
+
 console.log(`engine tests: ${passed} checks passed`);

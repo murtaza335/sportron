@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { BarButton } from '@/components/live/parts';
+import { ScoreboardLookSection } from '@/components/live/ScoreboardLookSection';
 import { SheetScrollView } from '@/components/motion/Sheet';
 import { toast } from '@/components/motion/Toast';
 import { BottomSheet } from '@/components/tournaments/BottomSheet';
@@ -100,6 +101,7 @@ function Preview({ d, title }: { d: LiveDisplaySettings; title: string }) {
 export function ProjectorCard({ tournamentId, tournamentName }: { tournamentId: string; tournamentName: string }) {
   const theme = useTheme();
   const enabled = useFlag('live_scoring', false);
+  const proBoards = useFlag('pro_scoreboards', false);
   const { fields } = useTournamentFields(tournamentId);
   const [settings, setSettings] = useState<LiveSettings | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -239,6 +241,18 @@ export function ProjectorCard({ tournamentId, tournamentName }: { tournamentId: 
           </>
         )}
       </View>
+
+      {/* `board` is only there once the server has the scoreboard settings (migration 147) */}
+      {proBoards && settings.live_display.board !== undefined && (
+        <ScoreboardLookSection
+          tournamentId={tournamentId}
+          saved={settings.live_display.board}
+          onSave={async (board) => {
+            const next = await setLiveDisplay(tournamentId, { board });
+            setSettings((s) => (s ? { ...s, live_display: next } : s));
+          }}
+        />
+      )}
 
       {settings.live_public && (
         <>
