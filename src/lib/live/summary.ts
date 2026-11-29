@@ -3,6 +3,7 @@ import { inningsOvers, inningsScore, runsNeeded, ballsLeft } from './families/cr
 import { isGamePoint, isMatchPoint, setsNotices } from './families/sets';
 import { inBonus, periodLimitMs, periodName, shootoutScore } from './families/timed';
 import { sideName, sideOutCall, tennisIsDeuce, tennisPoint } from './format';
+import { gameWord } from './presets';
 import type {
   ClockState,
   CricketRules,
@@ -41,11 +42,12 @@ function summarizeSets(s: SetsSnapshot, rules: SetsRules, names?: Names): Summar
   if (decided) {
     parts.push('Final');
   } else {
-    parts.push(`Game ${s.state === 'break' ? s.gameIndex + 2 : s.gameIndex + 1}`);
+    const word = gameWord(rules);
+    parts.push(`${word} ${s.state === 'break' ? s.gameIndex + 2 : s.gameIndex + 1}`);
     if (s.state === 'live') {
       for (const side of ['a', 'b'] as const) {
         if (isMatchPoint(s, rules, side)) parts.push(`Match point ${sideName(side, names)}`);
-        else if (isGamePoint(s, rules, side)) parts.push(`Game point ${sideName(side, names)}`);
+        else if (isGamePoint(s, rules, side)) parts.push(`${word} point ${sideName(side, names)}`);
       }
     }
     const n = setsNotices(s, rules);
@@ -67,7 +69,7 @@ function summarizeSets(s: SetsSnapshot, rules: SetsRules, names?: Names): Summar
     line: parts.join(' · '),
     server: s.state === 'live' && rules.serve !== 'none' ? s.server : null,
     clock: null,
-    state_label: decided ? FINAL : s.state === 'break' ? 'Game break' : 'LIVE',
+    state_label: decided ? FINAL : s.state === 'break' ? `${gameWord(rules)} break` : 'LIVE',
   };
 }
 

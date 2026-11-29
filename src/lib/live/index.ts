@@ -9,7 +9,7 @@ export { summarize, type SummaryOptions } from './summary';
 export { toResult, type ResultOptions } from './result';
 export { isGamePoint, isMatchPoint, setsNotices, setsNeeded, gameTarget, serviceCall, type ServiceCall } from './families/sets';
 export { tennisSetsNeeded } from './families/tennis';
-export { periodName, periodLimitMs, timeoutLimit, shootoutNext, shootoutWinner, shootoutScore, inBonus, timedElapsed } from './families/timed';
+export { periodName, periodLimitMs, timeoutLimit, timeoutsAllowed, timeoutsLeft, shootoutNext, shootoutWinner, shootoutScore, inBonus, timedElapsed } from './families/timed';
 export { runsNeeded, ballsLeft, maxBalls, inningsScore, inningsOvers, sideRuns } from './families/cricket';
 export * from './display';
 export * from './resultForm';

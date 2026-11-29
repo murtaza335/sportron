@@ -32,8 +32,12 @@ export interface SetsRules {
   doubles: boolean;
   /** Which service-order rules to show: badminton service courts, or the table-tennis doubles rotation. */
   serveOrder?: 'badminton' | 'table_tennis' | null;
-  /** Timeouts each side may take per set (volleyball 2). null = not counted. */
+  /** Timeouts each side may take per set (volleyball 2) or, with `timeoutScope: 'match'`, per match. null = not counted. */
   timeoutsPerSet?: number | null;
+  /** 'match' = the allowance covers the whole match (table tennis: one per match). Default: per set. */
+  timeoutScope?: 'set' | 'match';
+  /** What one unit of the match is called: volleyball plays sets, badminton and table tennis play games. */
+  term?: 'set' | 'game';
 }
 
 export interface TennisRules {
@@ -78,6 +82,15 @@ export interface TimedRules {
   timeoutLimits?: { firstHalf: number; secondHalf: number; overtime: number } | null;
   /** Overtime is untimed and ends when a side scores this many points in it (3x3 basketball: 2). */
   otTarget?: number | null;
+  /**
+   * FIBA 42.1.2–42.1.3: fouls in overtime count as 4th-quarter fouls (no reset for overtime), and fouls in an
+   * interval count in the following period.
+   */
+  otFoulsCarry?: boolean;
+  /** FIBA 18.2.5: once the last regular period shows this many seconds or less… */
+  lateTimeoutSeconds?: number | null;
+  /** …a side may take at most this many more timeouts. */
+  lateTimeoutMax?: number | null;
 }
 
 export interface CricketRules {
@@ -185,6 +198,11 @@ export interface TimedSnapshot {
   winner: Side | null;
   /** Added time in minutes (football), display only. */
   addedMinutes: number;
+  // Optional so snapshots from older app builds still load.
+  /** Fouls recorded during the current interval (they belong to the next period). */
+  intervalFouls?: Pair;
+  /** Timeouts taken inside the late window of the last regular period. */
+  lateTimeouts?: Pair;
 }
 
 export interface Innings {
@@ -244,7 +262,7 @@ export type TimedAction =
   | { t: 'endPeriod'; at: number }
   | { t: 'nextPeriod' }
   | { t: 'kick'; scored: boolean }
-  | { t: 'counter'; side: Side; key: keyof CounterSet; delta: number }
+  | { t: 'counter'; side: Side; key: keyof CounterSet; delta: number; at?: number }
   | { t: 'addedTime'; minutes: number }
   | { t: 'startShootout' };
 

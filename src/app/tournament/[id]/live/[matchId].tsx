@@ -13,7 +13,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLiveMatch } from '@/hooks/useLiveMatch';
 import { useTheme } from '@/hooks/use-theme';
 import { useTicker } from '@/hooks/useTicker';
-import { isStale, periodName, type LiveSnapshot, type Side, type TimedRules } from '@/lib/live';
+import { gameWord, isStale, periodName, type LiveSnapshot, type Side, type TimedRules } from '@/lib/live';
 import { tournamentRoutes } from '@/lib/tournamentRoutes';
 import type { LiveMatchDetail } from '@/types';
 
@@ -47,8 +47,9 @@ function Details({ m, snap }: { m: LiveMatchDetail; snap: LiveSnapshot }) {
   const a = m.a?.name ?? 'A';
   const b = m.b?.name ?? 'B';
   if (snap.family === 'sets') {
-    const rows = snap.games.map((g, i) => [`Game ${i + 1}`, String(g.a), String(g.b)]);
-    if (snap.state !== 'decided') rows.push([`Game ${snap.gameIndex + (snap.state === 'break' ? 2 : 1)} (now)`, String(snap.cur.a), String(snap.cur.b)]);
+    const unit = m.rules.family === 'sets' ? gameWord(m.rules) : 'Game';
+    const rows = snap.games.map((g, i) => [`${unit} ${i + 1}`, String(g.a), String(g.b)]);
+    if (snap.state !== 'decided') rows.push([`${unit} ${snap.gameIndex + (snap.state === 'break' ? 2 : 1)} (now)`, String(snap.cur.a), String(snap.cur.b)]);
     return <Table head={['', a, b]} rows={rows} />;
   }
   if (snap.family === 'tennis') {

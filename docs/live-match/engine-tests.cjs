@@ -267,8 +267,10 @@ const scoreTo = (a, b) => {
   eq([h.state, h.winner], ['decided', 'a'], '3x3 first to 21 ends the match at once');
   // bonus indicator
   let b = L.initSnapshot(r);
-  b = run(r, b, Array.from({ length: 5 }, () => ({ t: 'counter', side: 'a', key: 'fouls', delta: 1 })));
-  eq(L.inBonus(b, r, 'b'), true, 'opponent in the bonus after 5 team fouls');
+  b = run(r, b, Array.from({ length: 3 }, () => ({ t: 'counter', side: 'a', key: 'fouls', delta: 1 })));
+  eq(L.inBonus(b, r, 'b'), false, 'three team fouls: no penalty yet');
+  b = run(r, b, [{ t: 'counter', side: 'a', key: 'fouls', delta: 1 }]);
+  eq(L.inBonus(b, r, 'b'), true, 'FIBA 42.1.1: opponent in the bonus after 4 team fouls');
 }
 
 // ── Football ─────────────────────────────────────────────────────────────────
@@ -743,6 +745,95 @@ const scoreTo = (a, b) => {
   ok(g.swappedPair !== L.serviceCall(g, tt3).side && before !== null, 'the swapped pair is the receiving one');
   g = L.reduce(g, { t: 'unpoint', side: 'a' }, tt3);
   ok(g.swappedPair === null, 'correcting below 5 undoes the swap');
+}
+
+// ── Official rule fixes (docs/live-match/PLAN-pro-scoreboards.md §2) ──────────
+const foul = (side, delta = 1) => ({ t: 'counter', side, key: 'fouls', delta });
+const toBreak = [{ t: 'endPeriod', at: 0 }];
+const next = { t: 'nextPeriod' };
+{
+  // FIBA 42.1.2–42.1.3: overtime fouls are 4th-quarter fouls; interval fouls count in the next period
+  const r = rules('basketball_fiba');
+  let s = L.initSnapshot(r);
+  s = run(r, s, [foul('a'), foul('a'), ...toBreak]);
+  s = run(r, s, [foul('a')]); // during the interval
+  s = run(r, s, [next]);
+  eq(s.counters.a.fouls, 1, 'interval foul carries into Q2, Q1 fouls are reset');
+  s = run(r, s, [...toBreak, next, ...toBreak, next]); // into Q4
+  eq(s.counters.a.fouls, 0, 'fouls reset each quarter');
+  s = run(r, s, [foul('a'), foul('a'), foul('a'), ...toBreak, foul('b'), next]);
+  eq([s.period, s.counters.a.fouls, s.counters.b.fouls], [5, 3, 1], 'overtime keeps the 4th-quarter fouls and adds interval fouls');
+  s = run(r, s, [foul('a'), ...toBreak, next]);
+  eq(s.counters.a.fouls, 4, 'a second overtime still keeps them');
+  // NBA preset still resets in overtime
+  const n = rules('basketball_nba');
+  let t = L.initSnapshot(n);
+  t = run(n, t, [...toBreak, next, ...toBreak, next, ...toBreak, next, foul('a'), ...toBreak, next]);
+  eq(t.counters.a.fouls, 0, 'other presets are unchanged');
+}
+{
+  // FIBA 18.2.5: at most 2 timeouts once Q4 shows 2:00 or less
+  const r = rules('basketball_fiba');
+  let s = L.initSnapshot(r, { at: 0 });
+  const to = (side, at, delta = 1) => ({ t: 'counter', side, key: 'timeouts', delta, at });
+  s = run(r, s, [...toBreak, next, ...toBreak, next, ...toBreak, next]); // Q4
+  eq(s.period, 4, 'in Q4');
+  eq(L.timeoutsAllowed(s, r, 'a', 0), 3, '3 in the second half before the late window');
+  const late = run(r, s, [{ t: 'clockSet', ms: 8 * 60000, at: 0 }]);
+  eq(L.timeoutsLeft(late, r, 'a', 0), 2, 'at 2:00 with none taken only 2 remain');
+  let u = run(r, late, [to('a', 0), to('a', 0)]);
+  eq([u.counters.a.timeouts, L.timeoutsLeft(u, r, 'a', 0), L.timeoutsLeft(u, r, 'b', 0)], [2, 0, 2], 'both late timeouts used');
+  u = run(r, u, [to('a', 0, -1)]);
+  eq(L.timeoutsLeft(u, r, 'a', 0), 1, 'removing one gives it back');
+  const early = run(r, s, [to('a', 0), { t: 'clockSet', ms: 9 * 60000, at: 0 }]);
+  eq(L.timeoutsLeft(early, r, 'a', 0), 2, 'one taken early leaves 2');
+  const two = run(r, s, [to('a', 0), to('a', 0), { t: 'clockSet', ms: 9 * 60000, at: 0 }]);
+  eq(L.timeoutsLeft(two, r, 'a', 0), 1, 'two taken early leave 1');
+  const running = run(r, s, [{ t: 'clockSet', ms: 7 * 60000, at: 0 }, { t: 'clockStart', at: 0 }]);
+  eq([L.timeoutsLeft(running, r, 'a', 30000), L.timeoutsLeft(running, r, 'a', 61000)], [3, 2], 'follows the running clock');
+}
+{
+  // Table tennis: one timeout per match; volleyball: 2 per set
+  const tt = rules('table_tennis_11');
+  let s = L.initSnapshot(tt);
+  s = run(tt, s, [{ t: 'timeout', side: 'a', delta: 1 }, { t: 'timeout', side: 'a', delta: 1 }]);
+  eq(s.timeouts.a, 1, 'table tennis allows one timeout');
+  s = run(tt, s, [...pts('a', 11), { t: 'nextGame' }]);
+  eq(s.timeouts.a, 1, 'it stays used in the next game');
+  const vb = rules('volleyball_25');
+  let v = L.initSnapshot(vb);
+  v = run(vb, v, [{ t: 'timeout', side: 'a', delta: 1 }, ...pts('a', 25), { t: 'nextGame' }]);
+  eq(v.timeouts.a, 0, 'volleyball timeouts reset each set');
+}
+{
+  // Wording
+  const vb = rules('volleyball_25');
+  const v = run(vb, L.initSnapshot(vb), pts('a', 24));
+  const sum = L.summarize(v, vb, { names: { a: 'Eagles', b: 'Falcons' } });
+  eq(sum.line, 'Set 1 · Set point Eagles', 'volleyball talks about sets');
+  eq(L.summarize(run(vb, v, pts('a', 1)), vb).state_label, 'Set break', 'set break');
+  const old = { ...vb };
+  delete old.term;
+  eq(L.gameWord(old), 'Set', 'rules stored before `term` existed still say Set');
+  eq(L.gameWord(rules('badminton_21')), 'Game', 'badminton says Game');
+  const v15 = rules('volleyball_15');
+  eq(run(v15, L.initSnapshot(v15), pts('a', 15)).state, 'break', '15-point set');
+}
+{
+  // Rules saved by an older build get the corrected defaults; newer saved choices are kept
+  const strip = (r, keys) => {
+    const o = { ...r };
+    for (const k of keys) delete o[k];
+    return o;
+  };
+  const oldFiba = { ...strip(rules('basketball_fiba'), ['otFoulsCarry', 'lateTimeoutSeconds', 'lateTimeoutMax']), bonusAt: 5 };
+  const f = L.resolveRules({ sport: 'basketball', liveRules: oldFiba });
+  eq([f.bonusAt, f.otFoulsCarry, f.lateTimeoutMax], [4, true, 2], 'old saved FIBA rules are upgraded');
+  const mine = L.resolveRules({ sport: 'basketball', liveRules: { ...rules('basketball_fiba'), bonusAt: 5 } });
+  eq(mine.bonusAt, 5, 'a value saved by a current build is respected');
+  const oldTt = { ...strip(rules('table_tennis_11'), ['timeoutScope', 'term']), timeoutsPerSet: null };
+  const t = L.resolveRules({ sport: 'table_tennis', liveRules: oldTt });
+  eq([t.timeoutsPerSet, t.timeoutScope], [1, 'match'], 'old saved table tennis rules get the match timeout');
 }
 
 console.log(`engine tests: ${passed} checks passed`);

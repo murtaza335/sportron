@@ -160,6 +160,8 @@ function startNextGame(s: SetsSnapshot, rules: SetsRules): SetsSnapshot {
       server: first,
       serverNumber: rules.serve === 'side_out' && rules.doubles ? 2 : 1,
       ...perGameState(rules),
+      // A per-match allowance (table tennis) carries over to the next game.
+      ...(rules.timeoutScope === 'match' && s.timeouts ? { timeouts: s.timeouts } : {}),
     },
     rules,
   );

@@ -16,6 +16,8 @@ const sets = (preset: string, o: Partial<SetsRules>): SetsRules => ({
   doubles: false,
   serveOrder: null,
   timeoutsPerSet: null,
+  timeoutScope: 'set',
+  term: 'game',
   ...o,
 });
 
@@ -52,6 +54,9 @@ const timed = (preset: string, o: Partial<TimedRules>): TimedRules => ({
   timeoutsPerHalf: null,
   timeoutLimits: null,
   otTarget: null,
+  otFoulsCarry: false,
+  lateTimeoutSeconds: null,
+  lateTimeoutMax: null,
   ...o,
 });
 
@@ -81,8 +86,8 @@ const simple = (preset: string, o: Partial<SimpleRules>): SimpleRules => ({
 
 export const PRESET_LIST: { id: string; label: string; sports: string[]; rules: LiveRules }[] = [
   // rally sets
-  { id: 'table_tennis_11', label: 'Table tennis · 11 points', sports: ['table_tennis'], rules: sets('table_tennis_11', { serveOrder: 'table_tennis', pointsToWin: 11, bestOf: 5, serve: 'alternate_2', changeEndsAt: 5 }) },
-  { id: 'table_tennis_21', label: 'Table tennis · 21 points', sports: ['table_tennis'], rules: sets('table_tennis_21', { serveOrder: 'table_tennis', pointsToWin: 21, bestOf: 3, serve: 'alternate_5' }) },
+  { id: 'table_tennis_11', label: 'Table tennis · 11 points', sports: ['table_tennis'], rules: sets('table_tennis_11', { serveOrder: 'table_tennis', timeoutsPerSet: 1, timeoutScope: 'match', pointsToWin: 11, bestOf: 5, serve: 'alternate_2', changeEndsAt: 5 }) },
+  { id: 'table_tennis_21', label: 'Table tennis · 21 points', sports: ['table_tennis'], rules: sets('table_tennis_21', { serveOrder: 'table_tennis', timeoutsPerSet: 1, timeoutScope: 'match', pointsToWin: 21, bestOf: 3, serve: 'alternate_5' }) },
   { id: 'badminton_21', label: 'Badminton · 21 points', sports: ['badminton'], rules: sets('badminton_21', { serveOrder: 'badminton', pointsToWin: 21, cap: 30, bestOf: 3, intervalAt: 11, changeEndsAt: 11 }) },
   { id: 'badminton_15', label: 'Badminton · 15 points', sports: ['badminton'], rules: sets('badminton_15', { serveOrder: 'badminton', pointsToWin: 15, cap: 21, bestOf: 3, intervalAt: 8, changeEndsAt: 8 }) },
   { id: 'squash_11', label: 'Squash · 11 points', sports: ['squash'], rules: sets('squash_11', { pointsToWin: 11, bestOf: 5 }) },
@@ -91,9 +96,10 @@ export const PRESET_LIST: { id: string; label: string; sports: string[]; rules: 
   { id: 'pickleball_rally_11', label: 'Pickleball · rally, 11', sports: ['pickleball'], rules: sets('pickleball_rally_11', { pointsToWin: 11, bestOf: 3 }) },
   { id: 'pickleball_rally_15', label: 'Pickleball · rally, 15', sports: ['pickleball'], rules: sets('pickleball_rally_15', { pointsToWin: 15, bestOf: 1 }) },
   { id: 'pickleball_rally_21', label: 'Pickleball · rally, 21', sports: ['pickleball'], rules: sets('pickleball_rally_21', { pointsToWin: 21, bestOf: 1 }) },
-  { id: 'volleyball_25', label: 'Volleyball · best of 5', sports: ['volleyball'], rules: sets('volleyball_25', { timeoutsPerSet: 2, pointsToWin: 25, bestOf: 5, deciderPoints: 15, changeEndsAt: 8 }) },
-  { id: 'volleyball_25_bo3', label: 'Volleyball · best of 3', sports: ['volleyball'], rules: sets('volleyball_25_bo3', { timeoutsPerSet: 2, pointsToWin: 25, bestOf: 3, deciderPoints: 15, changeEndsAt: 8 }) },
-  { id: 'beach_volleyball_21', label: 'Beach volleyball · 21', sports: ['volleyball', 'beach_volleyball'], rules: sets('beach_volleyball_21', { timeoutsPerSet: 1, pointsToWin: 21, bestOf: 3, deciderPoints: 15, changeEndsAt: 7 }) },
+  { id: 'volleyball_25', label: 'Volleyball · best of 5', sports: ['volleyball'], rules: sets('volleyball_25', { term: 'set', timeoutsPerSet: 2, pointsToWin: 25, bestOf: 5, deciderPoints: 15, changeEndsAt: 8 }) },
+  { id: 'volleyball_25_bo3', label: 'Volleyball · best of 3', sports: ['volleyball'], rules: sets('volleyball_25_bo3', { term: 'set', timeoutsPerSet: 2, pointsToWin: 25, bestOf: 3, deciderPoints: 15, changeEndsAt: 8 }) },
+  { id: 'volleyball_15', label: 'Volleyball · short sets to 15', sports: ['volleyball'], rules: sets('volleyball_15', { term: 'set', timeoutsPerSet: 2, pointsToWin: 15, bestOf: 3, deciderPoints: 15, changeEndsAt: 8 }) },
+  { id: 'beach_volleyball_21', label: 'Beach volleyball · 21', sports: ['volleyball', 'beach_volleyball'], rules: sets('beach_volleyball_21', { term: 'set', timeoutsPerSet: 1, pointsToWin: 21, bestOf: 3, deciderPoints: 15, changeEndsAt: 7 }) },
   // tennis
   { id: 'tennis_bo3', label: 'Tennis · best of 3', sports: ['tennis', 'padel'], rules: tennis('tennis_bo3', {}) },
   { id: 'tennis_bo3_stb', label: 'Tennis · best of 3, super tiebreak', sports: ['tennis', 'padel'], rules: tennis('tennis_bo3_stb', { finalSet: 'super_tiebreak' }) },
@@ -101,9 +107,9 @@ export const PRESET_LIST: { id: string; label: string; sports: string[]; rules: 
   { id: 'tennis_pro_set_8', label: 'Tennis · pro set to 8', sports: ['tennis', 'padel'], rules: tennis('tennis_pro_set_8', { bestOf: 1, gamesPerSet: 8 }) },
   { id: 'tennis_bo5', label: 'Tennis · best of 5', sports: ['tennis'], rules: tennis('tennis_bo5', { bestOf: 5 }) },
   // timed
-  { id: 'basketball_fiba', label: 'Basketball · FIBA 4 × 10', sports: ['basketball'], rules: timed('basketball_fiba', { periods: 4, periodSeconds: 600, clock: 'down', buttons: [1, 2, 3], label: 'Point', overtime: 'repeat_until_winner', otPeriods: 1, otSeconds: 300, counters: ['team_fouls', 'timeouts'], foulsReset: 'period', bonusAt: 5, timeoutsPerHalf: 3, timeoutLimits: { firstHalf: 2, secondHalf: 3, overtime: 1 } }) },
-  { id: 'basketball_nba', label: 'Basketball · NBA 4 × 12', sports: ['basketball'], rules: timed('basketball_nba', { periods: 4, periodSeconds: 720, clock: 'down', buttons: [1, 2, 3], label: 'Point', overtime: 'repeat_until_winner', otPeriods: 1, otSeconds: 300, counters: ['team_fouls', 'timeouts'], foulsReset: 'period', bonusAt: 5, timeoutsPerHalf: 3 }) },
-  { id: 'basketball_school', label: 'Basketball · school 4 × 8', sports: ['basketball'], rules: timed('basketball_school', { periods: 4, periodSeconds: 480, clock: 'down', buttons: [1, 2, 3], label: 'Point', overtime: 'repeat_until_winner', otPeriods: 1, otSeconds: 180, counters: ['team_fouls'], foulsReset: 'period', bonusAt: 5 }) },
+  { id: 'basketball_fiba', label: 'Basketball · FIBA 4 × 10', sports: ['basketball'], rules: timed('basketball_fiba', { periods: 4, periodSeconds: 600, clock: 'down', buttons: [1, 2, 3], label: 'Point', overtime: 'repeat_until_winner', otPeriods: 1, otSeconds: 300, counters: ['team_fouls', 'timeouts'], foulsReset: 'period', bonusAt: 4, otFoulsCarry: true, timeoutsPerHalf: 3, timeoutLimits: { firstHalf: 2, secondHalf: 3, overtime: 1 }, lateTimeoutSeconds: 120, lateTimeoutMax: 2 }) },
+  { id: 'basketball_nba', label: 'Basketball · NBA 4 × 12', sports: ['basketball'], rules: timed('basketball_nba', { periods: 4, periodSeconds: 720, clock: 'down', buttons: [1, 2, 3], label: 'Point', overtime: 'repeat_until_winner', otPeriods: 1, otSeconds: 300, counters: ['team_fouls', 'timeouts'], foulsReset: 'period', bonusAt: 4, timeoutsPerHalf: 3 }) },
+  { id: 'basketball_school', label: 'Basketball · school 4 × 8', sports: ['basketball'], rules: timed('basketball_school', { periods: 4, periodSeconds: 480, clock: 'down', buttons: [1, 2, 3], label: 'Point', overtime: 'repeat_until_winner', otPeriods: 1, otSeconds: 180, counters: ['team_fouls'], foulsReset: 'period', bonusAt: 4 }) },
   { id: 'basketball_3x3', label: 'Basketball · 3x3 to 21', sports: ['basketball'], rules: timed('basketball_3x3', { periods: 1, periodSeconds: 600, clock: 'down', buttons: [1, 2], label: 'Point', target: 21, overtime: 'golden_goal', otPeriods: 1, otSeconds: 120, otTarget: 2, counters: ['team_fouls'], foulsReset: 'never' }) },
   { id: 'football_11', label: 'Football · 2 × 45', sports: ['football'], rules: timed('football_11', { periods: 2, periodSeconds: 2700, clock: 'up', overtime: 'extra_time', otPeriods: 2, otSeconds: 900, shootout: 'penalties', counters: ['cards'] }) },
   { id: 'football_school', label: 'Football · 2 × 30', sports: ['football'], rules: timed('football_school', { periods: 2, periodSeconds: 1800, clock: 'up', shootout: 'penalties', counters: ['cards'] }) },
@@ -182,6 +188,7 @@ export function resolveRules(opts: ResolveOptions): LiveRules {
     if (sameKind(base[k], v)) base[k] = v;
   }
   const rules = base as unknown as LiveRules;
+  upgradeSavedDefaults(rules, saved, presetId);
 
   if (rules.family === 'sets' || rules.family === 'tennis') {
     const n = opts.matchBestOf;
@@ -196,13 +203,36 @@ export function resolveRules(opts: ResolveOptions): LiveRules {
   return rules;
 }
 
+/**
+ * Rules saved by an older app build are a full copy of that build's preset. Where we have since corrected a default
+ * that the rules editor never offered as a choice, take the corrected value. A missing newer key is how we know.
+ */
+function upgradeSavedDefaults(rules: LiveRules, saved: Record<string, unknown>, presetId: string): void {
+  const preset = PRESETS[presetId];
+  if (!preset || Object.keys(saved).length === 0) return;
+  // FIBA / NBA / school basketball: the penalty starts after 4 team fouls (it was 5).
+  if (rules.family === 'timed' && preset.family === 'timed' && !('otFoulsCarry' in saved)) {
+    if (saved.bonusAt === 5 && preset.bonusAt === 4) rules.bonusAt = 4;
+  }
+  // Table tennis: one timeout per match (older rules had none).
+  if (rules.family === 'sets' && preset.family === 'sets' && !('timeoutScope' in saved) && preset.timeoutScope === 'match') {
+    if (rules.timeoutsPerSet == null) rules.timeoutsPerSet = preset.timeoutsPerSet;
+  }
+}
+
+/** "Set" or "Game" — also right for rules stored before `term` existed. */
+export function gameWord(r: { preset: string; term?: 'set' | 'game' }): 'Set' | 'Game' {
+  const term = r.term ?? (r.preset.includes('volleyball') ? 'set' : 'game');
+  return term === 'set' ? 'Set' : 'Game';
+}
+
 const mins = (s: number) => `${Math.round(s / 60)} min`;
 
 /** One plain line for the start sheet and the rules editor. */
 export function describeRules(r: LiveRules): string {
   switch (r.family) {
     case 'sets': {
-      const bits = [`Best of ${r.bestOf}`, `games to ${r.pointsToWin}`];
+      const bits = [`Best of ${r.bestOf}`, `${gameWord(r).toLowerCase()}s to ${r.pointsToWin}`];
       if (r.cap) bits.push(`cap ${r.cap}`);
       if (r.deciderPoints && r.deciderPoints !== r.pointsToWin) bits.push(`decider to ${r.deciderPoints}`);
       bits.push(r.serve === 'side_out' ? 'side-out scoring' : 'rally scoring');

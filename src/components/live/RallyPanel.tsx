@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Banner, ScoreHalf } from '@/components/live/parts';
 import { CounterChip } from '@/components/live/TimedPanel';
 import type { LiveScorer } from '@/hooks/useLiveScorer';
-import { serviceCall, setsNotices, type Names, type SetsRules, type Side, type TennisRules } from '@/lib/live';
+import { gameWord, serviceCall, setsNotices, type Names, type SetsRules, type Side, type TennisRules } from '@/lib/live';
 import { Spacing } from '@/constants/theme';
 
 /** Rally sports (table tennis, badminton, squash, pickleball, volleyball) and tennis: two big halves, tap = point. */
@@ -26,6 +26,7 @@ export function RallyPanel({
   const isTennis = snap.family === 'tennis';
   const sideOut = rules.family === 'sets' && rules.serve === 'side_out';
   const live = snap.state === 'live';
+  const unit = rules.family === 'sets' ? gameWord(rules) : 'Set';
 
   const half = (side: Side) => {
     const serving = summary.server === side;
@@ -35,7 +36,7 @@ export function RallyPanel({
         side={side}
         name={names[side]}
         big={side === 'a' ? summary.a : summary.b}
-        midLabel={isTennis ? (live ? 'Games' : 'Sets') : 'Sets'}
+        midLabel={isTennis ? (live ? 'Games' : 'Sets') : `${unit}s`}
         mid={side === 'a' ? summary.a_mid : summary.b_mid}
         subs={side === 'a' ? summary.a_sub : summary.b_sub}
         serving={serving}
@@ -63,7 +64,7 @@ export function RallyPanel({
     if (last) {
       const w: Side = last.a > last.b ? 'a' : 'b';
       banners.push({
-        text: `${isTennis ? 'Set' : 'Game'} to ${names[w]} ${last.a}–${last.b}. Tap a side to start the next ${isTennis ? 'set' : 'game'}.`,
+        text: `${unit} to ${names[w]} ${last.a}–${last.b}. Tap a side to start the next ${unit.toLowerCase()}.`,
         action: true,
       });
     }

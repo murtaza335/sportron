@@ -1,5 +1,6 @@
 import { reduce } from './engine';
 import { sideName } from './format';
+import { gameWord } from './presets';
 import type { LiveAction, LiveRules, LiveSnapshot, Names } from './types';
 
 /** Undo / redo history for one match. Pure — the screen keeps it in state, the outbox persists it. */
@@ -35,8 +36,9 @@ export function actionLabel(action: LiveAction, rules: LiveRules, names?: Names)
     case 'score':
       return `${action.value >= 0 ? '+' : '−'}${Math.abs(action.value)} ${n(action.side)}`;
     case 'nextGame':
+      return `Start next ${rules.family === 'sets' ? gameWord(rules).toLowerCase() : 'game'}`;
     case 'nextSet':
-      return 'Start next game';
+      return 'Start next set';
     case 'nextPeriod':
       return 'Start next period';
     case 'endPeriod':

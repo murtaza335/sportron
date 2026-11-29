@@ -16,6 +16,7 @@ import {
   emptyForm,
   evaluateForm,
   formFromMatch,
+  gameWord,
   maxRows,
   newFormHistory,
   pushForm,
@@ -128,7 +129,7 @@ export function ResultEntry({
   const form = hist.present;
   const ev = useMemo(() => evaluateForm(form, rules, { names, drawAllowed: match.can_draw }), [form, rules, names, match.can_draw]);
   const blocker = saveBlocker(ev, form);
-  const rowName = rules.family === 'tennis' ? 'Set' : rules.family === 'timed' ? 'Period' : 'Game';
+  const rowName = rules.family === 'tennis' ? 'Set' : rules.family === 'timed' ? 'Period' : rules.family === 'sets' ? gameWord(rules) : 'Game';
   const rowLabel = (i: number) => (rules.family === 'timed' ? `P${i + 1}` : `${rowName} ${i + 1}`);
 
   const edit = (next: ResultForm) => setHist((h) => pushForm(h, next));
