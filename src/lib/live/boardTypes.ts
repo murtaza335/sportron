@@ -1,3 +1,4 @@
+import type { BoardSettings } from './scoreboard/style';
 import type { Family, LiveRules, LiveSnapshot, Summary } from './types';
 
 // Live match scoring (migration 133, docs/live-match/PLAN.md). Shapes of the jsonb documents the live RPCs return.
@@ -58,6 +59,8 @@ export interface LiveMatch {
   a: LiveSide | null;
   b: LiveSide | null;
   // live part
+  /** The rules the match is scored with (board reads since migration 147; always on the single-match read). */
+  rules?: LiveRules;
   state?: LiveRowState;
   family?: Family;
   summary?: Summary;
@@ -84,6 +87,8 @@ export interface LiveDisplay {
   layout: LiveLayout;
   max_per_page: number;
   final_hold_seconds: number;
+  /** Scoreboard look (migration 147): sizes, theme, colours, visible parts. */
+  board?: BoardSettings;
 }
 
 export interface LiveBoard {
@@ -94,6 +99,8 @@ export interface LiveBoard {
   display?: LiveDisplay;
   /** The organization requires the Sportron promo (migration 145). */
   brand?: { locked: boolean };
+  /** Professional scoreboards are switched on (feature flag `pro_scoreboards`, migration 147). */
+  pro_boards?: boolean;
   app_link?: string;
   live: LiveMatch[];
   recent: LiveMatch[];

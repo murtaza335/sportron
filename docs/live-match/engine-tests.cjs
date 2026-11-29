@@ -997,4 +997,147 @@ const ptAt = (side, at) => ({ t: 'point', side, at });
   ok(u.present.cur.a === 0 && u.present.setClock.running, 'undoing the first point does not stop a started set');
 }
 
+// ── Professional scoreboards (PLAN-pro-scoreboards §3–4) ──────────────────────
+const boardRow = (r, snap, names, extra = {}) => ({
+  match_id: 'm', module_id: 'mod', module_name: 'Sport', sport: extra.sport ?? 'other', custom_sport_name: null, scoring_mode: 'score',
+  stage_number: 1, bracket_side: null, round_number: 1, match_number: 1, round_name: 'Final', code: null, status: 'scheduled',
+  scheduled_at: null, venue: null, court: 'Court 1',
+  a: { id: 'a', name: names.a, fields: [], players: extra.pa, short: extra.shortA },
+  b: { id: 'b', name: names.b, fields: [], players: extra.pb },
+  rules: r, state: snap.state === 'decided' ? 'live' : snap.state, family: r.family, snapshot: snap,
+  summary: L.summarize(snap, r, { names, at: extra.at ?? T }), updated_at: new Date(extra.at ?? T).toISOString(),
+});
+const texts = (pic) => pic.shapes.filter((s) => s.k === 'text').map((s) => s.text);
+/** Every shape lies on the canvas and has real numbers. */
+const inside = (pic, name) => {
+  for (const s of pic.shapes) {
+    const xs = [], ys = [];
+    if (s.k === 'rect') { xs.push(s.x, s.x + s.w); ys.push(s.y, s.y + s.h); }
+    if (s.k === 'circle') { xs.push(s.cx - s.r, s.cx + s.r); ys.push(s.cy - s.r, s.cy + s.r); }
+    if (s.k === 'poly') for (const p of s.points.split(' ')) { const [x, y] = p.split(',').map(Number); xs.push(x); ys.push(y); }
+    if (s.k === 'text') {
+      const w = L.textWidth(s.text, s.size);
+      const left = s.anchor === 'start' ? s.x : s.anchor === 'end' ? s.x - w : s.x - w / 2;
+      xs.push(left, left + w); ys.push(s.y - s.size * 0.75, s.y);
+    }
+    const bad = [...xs, ...ys].some((n) => !Number.isFinite(n)) || Math.min(...xs) < -1 || Math.max(...xs) > 1601 || Math.min(...ys) < -1 || Math.max(...ys) > 901;
+    if (bad) ok(false, `${name}: shape leaves the canvas ${JSON.stringify(s)}`);
+  }
+  passed++;
+};
+const everySetting = (m, now, name) => {
+  for (const theme of ['led', 'modern', 'light']) {
+    for (const scale of [70, 100, 160]) {
+      for (const players of [undefined, true, false]) {
+        const style = L.resolveBoardStyle({ theme, name_scale: scale, score_scale: Math.min(scale, 140), clock_scale: Math.min(scale, 140), show: players === undefined ? {} : { players } });
+        inside(L.boardPicture(L.boardModel(m, now), style), `${name} ${theme} ${scale} ${players}`);
+      }
+    }
+  }
+};
+{
+  eq(L.autoShortName('Eagles'), 'Eagles', 'short names are left alone');
+  eq(L.autoShortName('Northern Falcons Basketball Club'), 'NFBC', 'team initials');
+  eq(L.autoShortName('Muhammad Abdullah Siddiqui', true), 'M. Siddiqui', 'person');
+  eq(L.autoShortName('Ali Razaullah / Hamza Khan'), 'Razaull/Khan', 'doubles surnames');
+  ok(L.autoShortName('A'.repeat(60)).length <= 14, 'bounded');
+  const long = 'Extraordinarily Long Team Name That Cannot Fit';
+  const f = L.fitText(long, 300, 80);
+  ok(L.textWidth(f.text, f.size) <= 300, 'fitted text never overflows');
+  eq(L.fitText('AB', 300, 80), { text: 'AB', size: 80 }, 'short text keeps its size');
+  eq(L.segments('18', 100, 100, 100, '#fff').length, 2 + 7, 'seven segments: 1 has two bars, 8 has seven');
+  ok(L.segWidth('88:88', 100) > L.segWidth('88', 100), 'colon adds width');
+  const st = L.resolveBoardStyle({ name_scale: 500, theme: 'neon', colors: { a: 'blue', b: 'pink' }, modules: { x: { theme: 'light', show: { serve: false } } } });
+  eq([st.name_scale, st.theme, st.colors], [160, 'led', { a: 'blue', b: null }], 'out-of-range and unknown values are made safe');
+  const mod = L.resolveBoardStyle({ name_scale: 120, modules: { x: { theme: 'light', show: { serve: false } } } }, 'x');
+  eq([mod.theme, mod.name_scale, mod.show.serve, mod.show.sets], ['light', 120, false, true], 'sport settings override the tournament ones');
+}
+{
+  const r = rules('volleyball_25');
+  const names = { a: 'Eagles', b: 'Falcons' };
+  let s = L.initSnapshot(r, { firstServer: 'a' });
+  s = run(r, s, [...Array.from({ length: 25 }, () => ptAt('a', T)), { t: 'nextGame', at: T }, ptAt('b', T), { t: 'takeTimeout', side: 'a', at: T + 5000 }]);
+  const m = boardRow(r, s, names, { at: T + 5000 });
+  eq(L.boardKind(m), 'volleyball', 'volleyball board');
+  let b = L.boardModel(m, T + 8000);
+  eq([b.period, b.sides.a.setsWon, b.sides.b.score, b.sides.b.serving, b.sides.a.timeoutsLeft, b.games.length], ['2', 1, '1', true, 1, 5], 'volleyball model');
+  eq([b.pause.text, b.pause.label], ['0:27', 'TIMEOUT EAGLES'], 'timeout counts down on the viewer side');
+  eq(b.clock.text, '0:08', 'set duration keeps running');
+  eq(L.boardModel(m, T + 40000).pause, null, 'countdown disappears at zero');
+  const pic = L.boardPicture(b, L.resolveBoardStyle({}));
+  const t = texts(pic);
+  ok(t.includes('EAGLES') && t.includes('FALCONS') && t.includes('SETS WON') && t.includes('TIMEOUTS LEFT'), 'names instead of home / visitor');
+  ok(!t.some((x) => /HOME|VISITOR|FAIR/.test(x)), 'no home, visitor or fair play');
+  ok(!texts(L.boardPicture(b, L.resolveBoardStyle({ show: { timeouts: false, sets: false } }))).some((x) => x === 'SETS WON' || x === 'TIMEOUTS LEFT'), 'parts can be hidden');
+  ok(texts(L.boardPicture(b, L.resolveBoardStyle({ uppercase: false }))).includes('Eagles'), 'case follows the setting');
+  everySetting(m, T + 8000, 'volleyball');
+  everySetting(boardRow(r, s, { a: 'W'.repeat(60), b: 'Muhammad Abdullah Siddiqui and Friends' }), T, 'volleyball long names');
+}
+{
+  const r = rules('basketball_fiba');
+  const roster = (p) => Array.from({ length: 12 }, (_, i) => ({ id: p + i, name: `Player Number ${i}`, number: i + 4 }));
+  let s = L.initSnapshot(r, { at: T });
+  s = run(r, s, [
+    { t: 'clockSet', ms: 545000, at: T }, { t: 'clockStart', at: T }, { t: 'score', side: 'a', value: 3, player: 'a1' },
+    { t: 'playerFoul', side: 'b', player: 'b2', delta: 1 }, { t: 'counter', side: 'b', key: 'fouls', delta: 3 }, { t: 'possession', side: 'b' },
+  ]);
+  const m = boardRow(r, s, { a: 'Eagles', b: 'Falcons' }, { pa: roster('a'), pb: roster('b') });
+  const b = L.boardModel(m, T + 2000);
+  eq(b.kind, 'basketball', 'basketball board');
+  eq([b.clock.text, b.period, b.sides.a.score, b.sides.b.penalty, b.sides.a.penalty, b.sides.b.possession], ['53.0', '1', '3', true, false, true], 'tenths, fouls penalty and arrow');
+  eq(b.shot.text, '22', 'shot clock on the viewer side');
+  eq([b.sides.a.players[1].points, b.sides.b.players[2].fouls], [3, 1], 'player rows');
+  eq(L.boardModel(m, T + 40000).shot, { text: '0.0', urgent: true }, 'an expired shot clock reads zero');
+  const late = run(r, s, [{ t: 'clockSet', ms: 585000, at: T }, { t: 'shotReset', to: 24, at: T }]);
+  eq(L.boardModel(boardRow(r, late, { a: 'A', b: 'B' }), T).shot, null, 'shot clock blanks when the quarter has less time');
+  ok(L.boardNeedsFastTick(m, T + 2000), 'fast redraw in the last minute');
+  ok(!texts(L.boardPicture(b, L.resolveBoardStyle({}))).includes('PLAYER'), 'player tables are off by default');
+  ok(texts(L.boardPicture(b, L.resolveBoardStyle({ show: { players: true } }))).includes('PLAYER'), 'and can be switched on');
+  everySetting(m, T + 2000, 'basketball');
+  const to = run(r, s, [{ t: 'takeTimeout', side: 'a', at: T + 3000 }]);
+  const mt = boardRow(r, to, { a: 'Eagles', b: 'Falcons' }, { at: T + 3000, pa: roster('a'), pb: roster('b') });
+  eq(L.boardModel(mt, T + 4000).pause.text, '0:59', 'timeout clock');
+  everySetting(mt, T + 4000, 'basketball timeout');
+  let ot = s;
+  for (let i = 0; i < 4; i++) ot = run(r, ot, [{ t: 'endPeriod', at: T }, { t: 'nextPeriod' }]);
+  ot = run(r, { ...ot, scores: { a: 3, b: 3 } }, []);
+  eq(L.boardModel(boardRow(r, { ...s, period: 5, phase: 'overtime', byPeriod: Array(5).fill({ a: 1, b: 1 }) }, { a: 'A', b: 'B' }), T).period, 'O', 'overtime shows O');
+}
+{
+  const r = rules('badminton_21', { doubles: true });
+  let s = L.initSnapshot(r, { firstServer: 'a' });
+  s = run(r, s, [ptAt('a', T)]);
+  const pair = (x, y) => [{ id: '1', name: x, number: null }, { id: '2', name: y, number: null }];
+  const m = boardRow(r, s, { a: 'Ali / Hamza', b: 'Usman / Zain' }, { sport: 'badminton', pa: pair('Ali', 'Hamza'), pb: pair('Usman', 'Zain') });
+  const b = L.boardModel(m, T);
+  eq(b.kind, 'racket', 'racket board');
+  eq(b.sides.a.pair.map((p) => p.serving), [true, false], 'server marked in doubles');
+  ok(texts(L.boardPicture(b, L.resolveBoardStyle({}))).includes('● ALI'), 'server shown by name');
+  const swapped = L.boardModel(boardRow(r, run(r, s, [{ t: 'swapPlayers', side: 'a' }]), { a: 'x', b: 'y' }, { pa: pair('Ali', 'Hamza'), pb: pair('Usman', 'Zain') }), T);
+  eq(swapped.sides.a.pair.map((p) => p.serving), [false, true], 'follows the player order');
+  everySetting(m, T, 'badminton');
+  const tt = rules('table_tennis_11', { bestOf: 7 });
+  let g = L.initSnapshot(tt);
+  for (let i = 0; i < 6; i++) g = run(tt, g, [...pts(i % 2 ? 'b' : 'a', 11), { t: 'nextGame' }]);
+  g = run(tt, g, [{ t: 'takeTimeout', side: 'a', at: T }, ...pts('a', 10)]);
+  const mg = boardRow(tt, g, { a: 'Muhammad Abdullah Siddiqui', b: 'Li Wei' }, { sport: 'table_tennis' });
+  const bm = L.boardModel(mg, T);
+  ok(/MATCH POINT/.test(bm.banner), 'match point banner');
+  ok(texts(L.boardPicture(bm, L.resolveBoardStyle({}))).includes('T'), 'used timeout marked');
+  everySetting(mg, T, 'table tennis best of 7');
+  const done = run(tt, g, pts('a', 1));
+  const fin = L.boardModel(boardRow(tt, done, { a: 'A', b: 'B' }), T);
+  eq([fin.state, fin.sides.a.winner], ['final', true], 'final board');
+  everySetting(boardRow(tt, done, { a: 'A', b: 'B' }), T, 'table tennis final');
+}
+{
+  const f = rules('football_11');
+  eq(L.boardKind(boardRow(f, L.initSnapshot(f), { a: 'A', b: 'B' })), null, 'other sports keep the general tile');
+  const r = rules('volleyball_25');
+  const noRules = { ...boardRow(r, L.initSnapshot(r), { a: 'A', b: 'B' }), rules: undefined };
+  eq(L.boardModel(noRules, T), null, 'a server without migration 147 falls back');
+  const oldSnap = L.initSnapshot({ ...r, clock: undefined, timeoutsPerSet: undefined });
+  ok(L.boardModel(boardRow({ ...r, clock: undefined }, oldSnap, { a: 'A', b: 'B' }), T).clock === null, 'older matches simply have no clock');
+}
+
 console.log(`engine tests: ${passed} checks passed`);
