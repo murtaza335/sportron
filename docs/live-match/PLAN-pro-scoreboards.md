@@ -294,10 +294,13 @@ updates of the new settings.
 **Known limits**
 - Cards (D7 / T7), table-tennis expedite (T6) and per-TV look settings are not built.
 - The board shows 4 team fouls as the red square at once; FIBA shows it when the ball next becomes live.
-- Interval countdowns are not started for volleyball set breaks.
+- ~~Interval countdowns are not started for volleyball set breaks.~~ Fixed by [`PLAN-rules-audit.md`](PLAN-rules-audit.md) (3 min indoor, 1 min beach).
 - A countdown or clock uploaded late (referee offline) shows from the moment it arrives until the next update.
 - Signed-out guests see the plain live match view in the app (feature flags need a sign-in).
-- Badminton / table-tennis rules were taken from knowledge of the BWF / ITTF laws, not from a fetched copy.
+- ~~Badminton / table-tennis rules were taken from knowledge of the BWF / ITTF laws, not from a fetched copy.~~
+  Checked against the ITTF Statutes 2026 and the BWF Laws 2025 + 2026 text in [`PLAN-rules-audit.md`](PLAN-rules-audit.md),
+  which also fixes the volleyball next-set serve, the table-tennis doubles game-2 receiver, beach change of ends and
+  switches the badminton default to 15 points on 4 Jan 2027.
 
 ## 10. Rollout and rehearsal (S9, owner)
 

@@ -1180,4 +1180,86 @@ const everySetting = (m, now, name) => {
   eq([L.isStale(row('sets'), T + 100000), L.isStale(row('timed'), T + 100000), L.isStale(row('sets'), T + 30000)], [true, false, false], 'silent set-sport scorer is still noticed');
 }
 
+// ── Rules audit (PLAN-rules-audit.md) ────────────────────────────────────────
+{
+  // F1: BWF 3 × 15 from 4 Jan 2027
+  const before = Date.UTC(2027, 0, 3, 23, 59);
+  const after = Date.UTC(2027, 0, 4);
+  eq(L.defaultPresetId('badminton', null, before), 'badminton_21', 'badminton defaults to 21 before the BWF switch');
+  eq(L.defaultPresetId('badminton', null, after), 'badminton_15', 'badminton defaults to 15 from 4 Jan 2027');
+  eq(L.resolveRules({ sport: 'badminton', now: after }).pointsToWin, 15, 'resolveRules follows the date');
+  eq(L.resolveRules({ sport: 'badminton', now: after, liveRules: { preset: 'badminton_21' } }).pointsToWin, 21, 'a saved choice wins');
+  const b15 = rules('badminton_15');
+  eq(run(b15, L.initSnapshot(b15), [...scoreTo(14, 14), ...pts('a', 1)]).state, 'live', 'BWF 2027: 15-14 is not a win');
+  eq(run(b15, L.initSnapshot(b15), [...scoreTo(14, 14), ...pts('a', 2)]).state, 'break', 'BWF 2027: 16-14 wins');
+  eq(run(b15, L.initSnapshot(b15), [...scoreTo(20, 20), ...pts('b', 1)]).state, 'break', 'BWF 2027: 21st point wins at 20-all');
+  eq(L.setsNotices(run(b15, L.initSnapshot(b15), pts('a', 8)), b15).interval, true, 'BWF 2027: interval at 8');
+
+  // F2: volleyball next set — the side that did not serve first in the previous set
+  const v = rules('volleyball_25');
+  let s = L.initSnapshot(v, { firstServer: 'a' });
+  s = run(v, s, pts('b', 25)); // B wins set 1; A served first
+  eq(L.upcomingServer(s, v), 'b', 'volleyball set 2: B serves first (A served first in set 1)');
+  s = run(v, s, pts('a', 25)); // A wins set 2
+  eq(L.upcomingServer(s, v), 'a', 'volleyball set 3: A serves first again');
+  ok(!L.setsNotices(s, v).toss, 'no toss before set 3 of 5');
+  s = run(v, s, [...pts('a', 25), ...pts('b', 24), { t: 'point', side: 'b', at: T }]); // 2-2, break timed
+  eq(L.setsNotices(s, v).toss, true, 'toss reminder before the deciding set');
+  // F3: the referee records the toss winner during the break; the interval countdown keeps running
+  s = L.reduce(s, { t: 'setServer', side: 'a' }, v);
+  eq([s.state, s.gameIndex, s.server, s.firstServer, s.cur], ['live', 4, 'a', 'a', { a: 0, b: 0 }], 'setServer in the break starts the deciding set');
+  ok(s.pause && s.pause.kind === 'interval', 'the 3-minute interval keeps counting');
+  eq(L.setsNotices(s, v).toss, true, 'toss reminder stays until the first rally');
+  s = L.reduce(s, { t: 'point', side: 'b', at: T }, v);
+  eq([s.server, s.pause ?? null, L.setsNotices(s, v).toss], ['b', null, false], 'first rally clears the countdown and reminder');
+  // badminton keeps "winner serves first"
+  const bd = rules('badminton_21');
+  const g1 = run(bd, L.initSnapshot(bd, { firstServer: 'a' }), pts('b', 21));
+  eq(L.upcomingServer(g1, bd), 'b', 'badminton: game winner serves first');
+  // setServer at 0–0 also moves the game's first server (so the next set alternates from the real one)
+  let v2 = L.reduce(L.initSnapshot(v, { firstServer: 'a' }), { t: 'setServer', side: 'b' }, v);
+  v2 = run(v, v2, pts('a', 25));
+  eq(L.upcomingServer(v2, v), 'a', 'corrected first server carries into the next set');
+  ok(L.canChooseServer(L.initSnapshot(v), v) && !L.canChooseServer(run(v, L.initSnapshot(v), pts('a', 1)), v), 'serve choice only before the first rally');
+
+  // F4: intervals between sets
+  eq([L.PRESETS.volleyball_25.breakSeconds, L.PRESETS.beach_volleyball_21.breakSeconds], [180, 60], 'volleyball break lengths');
+  const br = run(v, L.initSnapshot(v), pts('a', 25));
+  ok(!br.pause, 'no countdown when the point carries no time');
+  const br2 = run(v, L.initSnapshot(v), pts('a', 24).concat([{ t: 'point', side: 'a', at: T }]));
+  eq(br2.pause && [br2.pause.kind, br2.pause.seconds], ['interval', 180], '3-minute countdown after a set');
+
+  // F5: table-tennis doubles, game 2 — the receiver follows the serving pair's choice (ITTF 2.13.4)
+  const tt = rules('table_tennis_11', { doubles: true });
+  const who = (st) => {
+    const c = L.serviceCall(st, tt);
+    const o = c.side === 'a' ? 'b' : 'a';
+    return `${c.side}${L.memberIndex(st, c.side, c.server) + 1}>${o}${L.memberIndex(st, o, c.receiver) + 1}`;
+  };
+  let t = run(tt, L.initSnapshot(tt), pts('a', 11));
+  t = L.reduce(t, { t: 'nextGame' }, tt);
+  eq(who(t), 'b1>a1', 'game 2 default: b1 serves to a1 (a1 served to b1 in game 1)');
+  t = L.reduce(t, { t: 'swapPlayers', side: 'b' }, tt);
+  eq(who(t), 'b2>a2', 'game 2: b2 serves first → a2 receives (a2 served to b2 in game 1)');
+  let t1 = L.reduce(L.initSnapshot(tt), { t: 'swapPlayers', side: 'b' }, tt);
+  eq(who(t1), 'a1>b2', 'game 1: the receiving pair still chooses freely');
+  let tb = run(tt, L.initSnapshot(tt), pts('a', 11));
+  tb = L.reduce(tb, { t: 'swapPlayers', side: 'b' }, tt);
+  eq(tb.firstPlayer, { a: 1, b: 1 }, 'a swap during the break already follows game 2 rules');
+
+  // F6: beach volleyball changes ends every 7 (every 5 in the deciding set)
+  const bv = rules('beach_volleyball_21');
+  const ends = (snap) => L.setsNotices(snap, bv).changeEnds;
+  eq([ends(run(bv, L.initSnapshot(bv), scoreTo(4, 3))), ends(run(bv, L.initSnapshot(bv), scoreTo(7, 7))), ends(run(bv, L.initSnapshot(bv), scoreTo(4, 4)))], [true, true, false], 'beach: every 7 combined points');
+  let d = run(bv, L.initSnapshot(bv), [...pts('a', 21), ...pts('b', 21)]);
+  d = run(bv, d, scoreTo(3, 2));
+  eq([d.gameIndex, ends(d)], [2, true], 'beach deciding set: change at 5 combined points');
+  // rules saved by an older build (changeEndsAt 7, no new keys) pick up the new keys
+  const old = L.resolveRules({ sport: 'other', sportKey: 'beach_volleyball', liveRules: { preset: 'beach_volleyball_21', changeEndsAt: 7, pointsToWin: 21 } });
+  eq([old.changeEndsEvery, old.nextSetServe], [7, 'alternate'], 'older saved beach rules get the new keys');
+  // indoor volleyball still once, at 8, in the deciding set
+  const iv = run(v, L.initSnapshot(v), [...pts('a', 25), ...pts('b', 25), ...pts('a', 25), ...pts('b', 25), ...scoreTo(8, 0)]);
+  eq(L.setsNotices(iv, v).changeEnds, true, 'indoor: change at 8 in the deciding set');
+}
+
 console.log(`engine tests: ${passed} checks passed`);

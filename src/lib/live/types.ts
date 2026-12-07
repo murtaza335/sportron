@@ -46,6 +46,15 @@ export interface SetsRules {
   breakSeconds?: number | null;
   /** 'set' = a timer for each set (volleyball); 'match' = one timer for the whole match. null = no timer. */
   clock?: 'set' | 'match' | null;
+  /**
+   * Who serves first in the next set. 'alternate' = the side that did not serve first in the previous set
+   * (FIVB 12.2.2; the deciding set has a new toss, which the referee sets by hand). null = the `serve` rule decides.
+   */
+  nextSetServe?: 'alternate' | null;
+  /** Reminder only: change ends every N points (combined score) in each game (beach volleyball 7). */
+  changeEndsEvery?: number | null;
+  /** Same, in the deciding game (beach volleyball 5). null = `changeEndsEvery`. */
+  deciderChangeEndsEvery?: number | null;
 }
 
 export interface TennisRules {

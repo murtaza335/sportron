@@ -4,8 +4,10 @@ import { Banner, BarButton, ScoreHalf } from '@/components/live/parts';
 import { PauseBanner, TimeoutButton, TimerBar } from '@/components/live/timers';
 import type { LiveScorer } from '@/hooks/useLiveScorer';
 import {
+  canChooseServer,
   gameWord,
   memberIndex,
+  upcomingServer,
   serviceCall,
   setsNotices,
   type LiveRosters,
@@ -66,6 +68,9 @@ export function RallyPanel({
     );
   };
 
+  // Before the first rally of a game (or between games) the referee can switch who serves: deciding-set toss, mistakes.
+  const firstServer = sets && canChooseServer(sets.snap, sets.rules) ? upcomingServer(sets.snap, sets.rules) : null;
+
   const banners: { text: string; tone?: 'info' | 'warn'; action?: boolean }[] = [];
   if (sets) {
     const call = serviceCall(sets.snap, sets.rules);
@@ -88,6 +93,7 @@ export function RallyPanel({
   }
   if (sets) {
     const n = setsNotices(sets.snap, sets.rules);
+    if (n.toss) banners.push({ text: `Deciding ${unit.toLowerCase()}: new toss. Use ⇄ Serve if the other side serves first.`, tone: 'warn' });
     if (n.changeEnds) banners.push({ text: 'Change ends', tone: 'warn' });
     else if (n.interval) banners.push({ text: 'Interval — players may take a short break', tone: 'warn' });
     if (sets.rules.serve === 'side_out' && live && summary.line) banners.push({ text: summary.line });
@@ -119,6 +125,17 @@ export function RallyPanel({
               onUndo={(s) => act({ t: 'timeout', side: s, delta: -1 })}
             />
           ))}
+        </View>
+      )}
+      {firstServer && (
+        <View style={styles.strip}>
+          <BarButton
+            label={`⇄ Serve: ${names[firstServer]}`}
+            accessibilityLabel={`${names[firstServer]} serves first. Tap to give the serve to the other side`}
+            disabled={disabled}
+            style={styles.flex}
+            onPress={() => act({ t: 'setServer', side: firstServer === 'a' ? 'b' : 'a' })}
+          />
         </View>
       )}
       {pair && sets && (

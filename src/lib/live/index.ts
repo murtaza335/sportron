@@ -7,7 +7,7 @@ export * from './engine';
 export * from './timeline';
 export { summarize, type SummaryOptions } from './summary';
 export { toResult, type ResultOptions } from './result';
-export { isGamePoint, isMatchPoint, isDecidingGame, setsNotices, setsNeeded, gameTarget, serviceCall, memberIndex, type ServiceCall } from './families/sets';
+export { isGamePoint, isMatchPoint, isDecidingGame, setsNotices, setsNeeded, gameTarget, serviceCall, memberIndex, upcomingServer, canChooseServer, type ServiceCall } from './families/sets';
 export { shotRemaining, shotVisible } from './families/timed';
 export { tennisSetsNeeded } from './families/tennis';
 export { periodName, periodLimitMs, timeoutLimit, timeoutsAllowed, timeoutsLeft, shootoutNext, shootoutWinner, shootoutScore, inBonus, timedElapsed } from './families/timed';

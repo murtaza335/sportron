@@ -60,13 +60,27 @@ export function isMatchPoint(s: SetsSnapshot, rules: SetsRules, side: Side): boo
   return isGamePoint(s, rules, side) && s.setsWon[side] + 1 >= setsNeeded(rules);
 }
 
-/** Reminder flags derived from the score (shown as banners, never forced). */
-export function setsNotices(s: SetsSnapshot, rules: SetsRules): { changeEnds: boolean; interval: boolean } {
-  if (s.state !== 'live') return { changeEnds: false, interval: false };
+/**
+ * Reminder flags derived from the score (shown as banners, never forced).
+ * `toss`: the next / current game is a deciding set that starts with a new toss, so the referee should confirm who serves.
+ */
+export function setsNotices(s: SetsSnapshot, rules: SetsRules): { changeEnds: boolean; interval: boolean; toss: boolean } {
+  const tossAt = rules.nextSetServe === 'alternate' ? rules.bestOf - 1 : -1;
+  if (s.state === 'break') return { changeEnds: false, interval: false, toss: tossAt > 0 && s.gameIndex + 1 === tossAt };
+  if (s.state !== 'live') return { changeEnds: false, interval: false, toss: false };
   const hi = Math.max(s.cur.a, s.cur.b);
+  const total = s.cur.a + s.cur.b;
+  const decider = isDecidingGame(rules, s.gameIndex);
+  // Beach volleyball: every N points of the combined score; otherwise once, in the deciding game.
+  const every = decider ? (rules.deciderChangeEndsEvery ?? rules.changeEndsEvery) : rules.changeEndsEvery;
+  const changeEnds =
+    every != null && every > 0
+      ? total > 0 && total % every === 0
+      : rules.changeEndsAt != null && decider && hi === rules.changeEndsAt;
   return {
-    changeEnds: rules.changeEndsAt != null && isDecidingGame(rules, s.gameIndex) && hi === rules.changeEndsAt,
+    changeEnds,
     interval: rules.intervalAt != null && hi === rules.intervalAt && Math.min(s.cur.a, s.cur.b) < rules.intervalAt,
+    toss: tossAt > 0 && s.gameIndex === tossAt && total === 0,
   };
 }
 
@@ -168,7 +182,10 @@ function withServer(s: SetsSnapshot, rules: SetsRules): SetsSnapshot {
 function startNextGame(s: SetsSnapshot, rules: SetsRules, at?: number): SetsSnapshot {
   if (s.state !== 'break') return s;
   let first: Side | null = s.firstServer;
-  if (rules.serve === 'alternate_2' || rules.serve === 'alternate_5' || rules.serve === 'side_out') {
+  if (rules.serve !== 'none' && rules.nextSetServe === 'alternate') {
+    // FIVB 12.2.2: the side that did not serve first in the previous set serves first.
+    first = s.firstServer ? other(s.firstServer) : 'a';
+  } else if (rules.serve === 'alternate_2' || rules.serve === 'alternate_5' || rules.serve === 'side_out') {
     first = s.firstServer ? other(s.firstServer) : 'a';
   } else if (rules.serve === 'rally_winner') {
     first = s.lastGameWinner ?? s.firstServer;
@@ -191,6 +208,18 @@ function startNextGame(s: SetsSnapshot, rules: SetsRules, at?: number): SetsSnap
     },
     rules,
   );
+}
+
+/** Who serves the next rally: during a break, the first server of the coming game. */
+export function upcomingServer(s: SetsSnapshot, rules: SetsRules): Side | null {
+  if (rules.serve === 'none') return null;
+  return s.state === 'break' ? startNextGame(s, rules).server : s.state === 'live' ? s.server : null;
+}
+
+/** The referee may pick the server: between games, or at 0–0 before the first rally. */
+export function canChooseServer(s: SetsSnapshot, rules: SetsRules): boolean {
+  if (rules.serve === 'none') return false;
+  return s.state === 'break' || (s.state === 'live' && s.cur.a + s.cur.b === 0);
 }
 
 function finishGameIfWon(s: SetsSnapshot, rules: SetsRules, at?: number): SetsSnapshot {
@@ -250,17 +279,29 @@ export function reduceSets(s: SetsSnapshot, action: SetsAction, rules: SetsRules
     case 'swapPlayers': {
       if (!rules.doubles || !rules.serveOrder) return s;
       const first = s.firstPlayer ?? { a: 0 as const, b: 0 as const };
-      return { ...s, firstPlayer: { ...first, [action.side]: first[action.side] === 0 ? 1 : 0 } };
+      const flip = (x: 0 | 1): 0 | 1 => (x === 0 ? 1 : 0);
+      // ITTF 2.13.4: only the first game lets the receiving pair choose. From the second game on, the first receiver
+      // is whoever served to the chosen server in the previous game, so the two pairs' orders swap together.
+      const game = s.state === 'break' ? s.gameIndex + 1 : s.gameIndex;
+      if (rules.serveOrder === 'table_tennis' && game > 0) {
+        return { ...s, firstPlayer: { a: flip(first.a), b: flip(first.b) } };
+      }
+      return { ...s, firstPlayer: { ...first, [action.side]: flip(first[action.side]) } };
     }
 
     case 'setServer': {
       if (rules.serve === 'none') return s;
-      if ((rules.serve === 'alternate_2' || rules.serve === 'alternate_5') && s.firstServer) {
-        const cur = derivedServer(s, rules, s.cur, s.firstServer);
-        const firstServer = cur === action.side ? s.firstServer : other(s.firstServer);
-        return withServer({ ...s, firstServer }, rules);
+      // Choosing the server between games starts the next game at 0–0 (a running interval countdown keeps going).
+      const st = s.state === 'break' ? { ...startNextGame(s, rules), pause: s.pause ?? null } : s;
+      if (st.state !== 'live') return s;
+      if ((rules.serve === 'alternate_2' || rules.serve === 'alternate_5') && st.firstServer) {
+        const cur = derivedServer(st, rules, st.cur, st.firstServer);
+        const firstServer = cur === action.side ? st.firstServer : other(st.firstServer);
+        return withServer({ ...st, firstServer }, rules);
       }
-      return { ...s, server: action.side };
+      // At 0–0 this is the game's first server too, so the next game's serve follows from it.
+      const atStart = st.cur.a + st.cur.b === 0;
+      return { ...st, server: action.side, ...(atStart ? { firstServer: action.side } : {}) };
     }
 
     case 'point': {

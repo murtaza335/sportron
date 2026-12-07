@@ -22,6 +22,9 @@ const sets = (preset: string, o: Partial<SetsRules>): SetsRules => ({
   intervalSeconds: null,
   breakSeconds: null,
   clock: null,
+  nextSetServe: null,
+  changeEndsEvery: null,
+  deciderChangeEndsEvery: null,
   ...o,
 });
 
@@ -100,18 +103,21 @@ export const PRESET_LIST: { id: string; label: string; sports: string[]; rules: 
   // rally sets
   { id: 'table_tennis_11', label: 'Table tennis · 11 points', sports: ['table_tennis'], rules: sets('table_tennis_11', { timeoutSeconds: 60, breakSeconds: 60, clock: 'match', serveOrder: 'table_tennis', timeoutsPerSet: 1, timeoutScope: 'match', pointsToWin: 11, bestOf: 5, serve: 'alternate_2', changeEndsAt: 5 }) },
   { id: 'table_tennis_21', label: 'Table tennis · 21 points', sports: ['table_tennis'], rules: sets('table_tennis_21', { timeoutSeconds: 60, breakSeconds: 60, clock: 'match', serveOrder: 'table_tennis', timeoutsPerSet: 1, timeoutScope: 'match', pointsToWin: 21, bestOf: 3, serve: 'alternate_5' }) },
-  { id: 'badminton_21', label: 'Badminton · 21 points', sports: ['badminton'], rules: sets('badminton_21', { intervalSeconds: 60, breakSeconds: 120, clock: 'match', serveOrder: 'badminton', pointsToWin: 21, cap: 30, bestOf: 3, intervalAt: 11, changeEndsAt: 11 }) },
-  { id: 'badminton_15', label: 'Badminton · 15 points', sports: ['badminton'], rules: sets('badminton_15', { intervalSeconds: 60, breakSeconds: 120, clock: 'match', serveOrder: 'badminton', pointsToWin: 15, cap: 21, bestOf: 3, intervalAt: 8, changeEndsAt: 8 }) },
+  { id: 'badminton_21', label: 'Badminton · 21 points (BWF until 3 Jan 2027)', sports: ['badminton'], rules: sets('badminton_21', { intervalSeconds: 60, breakSeconds: 120, clock: 'match', serveOrder: 'badminton', pointsToWin: 21, cap: 30, bestOf: 3, intervalAt: 11, changeEndsAt: 11 }) },
+  // BWF Laws 2026 (in force 4 Jan 2027): 15 points, 2 clear from 14-all, 21st point wins at 20-all, interval + ends at 8.
+  { id: 'badminton_15', label: 'Badminton · 15 points (BWF from 4 Jan 2027)', sports: ['badminton'], rules: sets('badminton_15',{ intervalSeconds: 60, breakSeconds: 120, clock: 'match', serveOrder: 'badminton', pointsToWin: 15, cap: 21, bestOf: 3, intervalAt: 8, changeEndsAt: 8 }) },
   { id: 'squash_11', label: 'Squash · 11 points', sports: ['squash'], rules: sets('squash_11', { pointsToWin: 11, bestOf: 5 }) },
   { id: 'squash_15', label: 'Squash · 15 points', sports: ['squash'], rules: sets('squash_15', { pointsToWin: 15, bestOf: 5 }) },
   { id: 'pickleball_11_sideout', label: 'Pickleball · side-out, 11', sports: ['pickleball'], rules: sets('pickleball_11_sideout', { pointsToWin: 11, bestOf: 3, serve: 'side_out', doubles: true }) },
   { id: 'pickleball_rally_11', label: 'Pickleball · rally, 11', sports: ['pickleball'], rules: sets('pickleball_rally_11', { pointsToWin: 11, bestOf: 3 }) },
   { id: 'pickleball_rally_15', label: 'Pickleball · rally, 15', sports: ['pickleball'], rules: sets('pickleball_rally_15', { pointsToWin: 15, bestOf: 1 }) },
   { id: 'pickleball_rally_21', label: 'Pickleball · rally, 21', sports: ['pickleball'], rules: sets('pickleball_rally_21', { pointsToWin: 21, bestOf: 1 }) },
-  { id: 'volleyball_25', label: 'Volleyball · best of 5', sports: ['volleyball'], rules: sets('volleyball_25', { timeoutSeconds: 30, clock: 'set', term: 'set', timeoutsPerSet: 2, pointsToWin: 25, bestOf: 5, deciderPoints: 15, changeEndsAt: 8 }) },
-  { id: 'volleyball_25_bo3', label: 'Volleyball · best of 3', sports: ['volleyball'], rules: sets('volleyball_25_bo3', { timeoutSeconds: 30, clock: 'set', term: 'set', timeoutsPerSet: 2, pointsToWin: 25, bestOf: 3, deciderPoints: 15, changeEndsAt: 8 }) },
-  { id: 'volleyball_15', label: 'Volleyball · short sets to 15', sports: ['volleyball'], rules: sets('volleyball_15', { timeoutSeconds: 30, clock: 'set', term: 'set', timeoutsPerSet: 2, pointsToWin: 15, bestOf: 3, deciderPoints: 15, changeEndsAt: 8 }) },
-  { id: 'beach_volleyball_21', label: 'Beach volleyball · 21', sports: ['volleyball', 'beach_volleyball'], rules: sets('beach_volleyball_21', { timeoutSeconds: 30, clock: 'set', term: 'set', timeoutsPerSet: 1, pointsToWin: 21, bestOf: 3, deciderPoints: 15, changeEndsAt: 7 }) },
+  // FIVB: sets alternate the first serve (deciding set: new toss), 3-minute interval between sets.
+  { id: 'volleyball_25', label: 'Volleyball · best of 5', sports: ['volleyball'], rules: sets('volleyball_25', { nextSetServe: 'alternate', breakSeconds: 180, timeoutSeconds: 30, clock: 'set', term: 'set', timeoutsPerSet: 2, pointsToWin: 25, bestOf: 5, deciderPoints: 15, changeEndsAt: 8 }) },
+  { id: 'volleyball_25_bo3', label: 'Volleyball · best of 3', sports: ['volleyball'], rules: sets('volleyball_25_bo3', { nextSetServe: 'alternate', breakSeconds: 180, timeoutSeconds: 30, clock: 'set', term: 'set', timeoutsPerSet: 2, pointsToWin: 25, bestOf: 3, deciderPoints: 15, changeEndsAt: 8 }) },
+  { id: 'volleyball_15', label: 'Volleyball · short sets to 15', sports: ['volleyball'], rules: sets('volleyball_15', { nextSetServe: 'alternate', breakSeconds: 180, timeoutSeconds: 30, clock: 'set', term: 'set', timeoutsPerSet: 2, pointsToWin: 15, bestOf: 3, deciderPoints: 15, changeEndsAt: 8 }) },
+  // Beach: ends change every 7 points (every 5 in the deciding set), 1-minute interval between sets.
+  { id: 'beach_volleyball_21', label: 'Beach volleyball · 21', sports: ['volleyball', 'beach_volleyball'], rules: sets('beach_volleyball_21', { nextSetServe: 'alternate', breakSeconds: 60, changeEndsEvery: 7, deciderChangeEndsEvery: 5, timeoutSeconds: 30, clock: 'set', term: 'set', timeoutsPerSet: 1, pointsToWin: 21, bestOf: 3, deciderPoints: 15 }) },
   // tennis
   { id: 'tennis_bo3', label: 'Tennis · best of 3', sports: ['tennis', 'padel'], rules: tennis('tennis_bo3', {}) },
   { id: 'tennis_bo3_stb', label: 'Tennis · best of 3, super tiebreak', sports: ['tennis', 'padel'], rules: tennis('tennis_bo3_stb', { finalSet: 'super_tiebreak' }) },
@@ -158,9 +164,16 @@ const DEFAULT_PRESET: Record<string, string> = {
   hockey: 'hockey_field',
 };
 
-/** Module sport (+ `sport_key` for "More" sports) → default preset id. Unknown sports fall back to the simple counter. */
-export function defaultPresetId(sport: string, sportKey?: string | null): string {
+/** BWF Laws 2026 (3 × 15 scoring) are in force from this moment (4 Jan 2027, UTC). */
+export const BWF_15_POINT_FROM = Date.UTC(2027, 0, 4);
+
+/**
+ * Module sport (+ `sport_key` for "More" sports) → default preset id. Unknown sports fall back to the simple counter.
+ * `now` picks the badminton default: 21 points until the BWF switch, 15 points from then on.
+ */
+export function defaultPresetId(sport: string, sportKey?: string | null, now: number = Date.now()): string {
   if (sport === 'other' && sportKey && DEFAULT_PRESET[sportKey]) return DEFAULT_PRESET[sportKey];
+  if (sport === 'badminton' && now >= BWF_15_POINT_FROM) return 'badminton_15';
   return DEFAULT_PRESET[sport] ?? 'simple';
 }
 
@@ -185,6 +198,8 @@ export interface ResolveOptions {
   drawAllowed?: boolean;
   /** The module is a doubles competition (teams of two): show who serves. A saved `doubles` setting wins. */
   doublesModule?: boolean;
+  /** Clock for date-dependent defaults (the BWF switch). Defaults to now. */
+  now?: number;
 }
 
 const sameKind = (a: unknown, b: unknown): boolean =>
@@ -193,7 +208,7 @@ const sameKind = (a: unknown, b: unknown): boolean =>
 /** Preset → module overrides → the match's best-of → draw flag. Always returns a complete, valid rules object. */
 export function resolveRules(opts: ResolveOptions): LiveRules {
   const saved = opts.liveRules ?? {};
-  const presetId = typeof saved.preset === 'string' && PRESETS[saved.preset] ? saved.preset : defaultPresetId(opts.sport, opts.sportKey);
+  const presetId = typeof saved.preset === 'string' && PRESETS[saved.preset] ? saved.preset : defaultPresetId(opts.sport, opts.sportKey, opts.now);
   const base = { ...(PRESETS[presetId] ?? PRESETS.simple) } as unknown as Record<string, unknown>;
   for (const [k, v] of Object.entries(saved)) {
     if (k === 'family' || k === 'preset' || !(k in base)) continue;
