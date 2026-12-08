@@ -11,19 +11,21 @@ import { ThemedText } from '@/components/ui/Text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useFlag } from '@/contexts/RemoteConfigContext';
 import { useTheme } from '@/hooks/use-theme';
-import { describeRules, PRESETS, presetsForSport, resolveRules, type Family, type LiveRules } from '@/lib/live';
+import { alert } from '@/lib/alert';
+import { describeRules, expectedBestOf, gameWord, PRESETS,presetsForSport, resolveRules, type Family, type LiveRules, type SetsRules } from '@/lib/live';
 import { friendlyTournamentError } from '@/lib/tournamentErrors';
+import { updateRound } from '@/services/tournaments';
 import { setModuleLiveRules } from '@/services/tournamentsLive';
-import type { TournamentModule } from '@/types';
+import type { TournamentModule, TournamentRound } from '@/types';
 
 // ─── Which settings each rule family exposes ─────────────────────────────────────────────────────────────────
 
 type Opt<T> = { value: T; label: string };
 type Field =
   | { kind: 'num'; key: string; label: string; min: number; max: number }
-  | { kind: 'optnum'; key: string; label: string; min: number; max: number; off: string }
+  | { kind: 'optnum'; key: string; label: string; min: number; max: number; off: string; step?: number }
   | { kind: 'minutes'; key: string; label: string; min: number; max: number }
-  | { kind: 'enum'; key: string; label: string; options: Opt<string | number>[] }
+  | { kind: 'enum'; key: string; label: string; options: Opt<string | number | boolean | null>[] }
   | { kind: 'list'; key: string; label: string; options: Opt<number[]>[] }
   | { kind: 'multi'; key: string; label: string; options: Opt<string>[] };
 
@@ -47,6 +49,12 @@ const FIELDS: Record<Family, Field[]> = {
     },
     { kind: 'optnum', key: 'changeEndsAt', label: 'Remind change of ends at', min: 1, max: 99, off: 'Never' },
     { kind: 'optnum', key: 'intervalAt', label: 'Remind interval at', min: 1, max: 99, off: 'Never' },
+    { kind: 'optnum', key: 'intervalSeconds', label: 'Interval countdown (seconds)', min: 15, max: 600, step: 15, off: 'None' },
+    { kind: 'optnum', key: 'breakSeconds', label: 'Break between games / sets (seconds)', min: 15, max: 600, step: 15, off: 'None' },
+    { kind: 'optnum', key: 'timeoutsPerSet', label: 'Timeouts per side', min: 1, max: 5, off: 'Not counted' },
+    { kind: 'enum', key: 'timeoutScope', label: 'Timeouts are counted per', options: [{ value: 'set', label: 'Set / game' }, { value: 'match', label: 'Match' }] },
+    { kind: 'optnum', key: 'timeoutSeconds', label: 'Timeout countdown (seconds)', min: 15, max: 180, step: 15, off: 'None' },
+    { kind: 'enum', key: 'clock', label: 'Timer', options: [{ value: 'set', label: 'Each set' }, { value: 'match', label: 'Whole match' }, { value: null, label: 'None' }] },
   ],
   tennis: [
     { kind: 'num', key: 'gamesPerSet', label: 'Games per set', min: 2, max: 10 },
@@ -91,6 +99,13 @@ const FIELDS: Record<Family, Field[]> = {
       label: 'Show counters',
       options: [{ value: 'team_fouls', label: 'Team fouls' }, { value: 'timeouts', label: 'Timeouts' }, { value: 'cards', label: 'Cards' }, { value: 'corners', label: 'Corners' }],
     },
+    { kind: 'optnum', key: 'timeoutSeconds', label: 'Timeout countdown (seconds)', min: 15, max: 180, step: 15, off: 'None' },
+    { kind: 'optnum', key: 'shortBreakSeconds', label: 'Break between periods (seconds)', min: 30, max: 600, step: 10, off: 'None' },
+    { kind: 'optnum', key: 'halfTimeSeconds', label: 'Half-time (seconds)', min: 60, max: 1200, step: 60, off: 'None' },
+    { kind: 'enum', key: 'shotClock', label: 'Shot clock', options: [{ value: null, label: 'None' }, { value: 24, label: '24 s' }, { value: 30, label: '30 s' }, { value: 12, label: '12 s' }] },
+    { kind: 'enum', key: 'shotClockShort', label: 'Second shot-clock reset', options: [{ value: null, label: 'None' }, { value: 14, label: '14 s' }] },
+    { kind: 'enum', key: 'tenths', label: 'Tenths in the last minute', options: [{ value: true, label: 'Show' }, { value: false, label: 'Hide' }] },
+    { kind: 'enum', key: 'playerFouls', label: 'Player fouls and points', options: [{ value: true, label: 'Track' }, { value: false, label: 'Off' }] },
   ],
   cricket: [
     { kind: 'num', key: 'overs', label: 'Overs per innings', min: 1, max: 50 },
@@ -123,11 +138,11 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
   );
 }
 
-function NumControl({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
+function NumControl({ value, min, max, onChange, label, step = 1 }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string; step?: number }) {
   const theme = useTheme();
   const btn = (d: number, icon: React.ReactNode, name: string) => (
     <Pressable
-      onPress={() => onChange(Math.max(min, Math.min(max, value + d)))}
+      onPress={() => onChange(Math.max(min, Math.min(max, value + d * step)))}
       accessibilityRole="button"
       accessibilityLabel={`${name} ${label}`}
       style={[styles.stepBtn, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
@@ -160,7 +175,7 @@ function FieldRow({ f, rules, set }: { f: Field; rules: Record<string, unknown>;
       {f.kind === 'optnum' && (
         <View style={styles.wrap}>
           <Chip label={f.off} selected={v == null} onPress={() => set(f.key, null)} />
-          <NumControl value={v == null ? f.min : Number(v)} min={f.min} max={f.max} label={f.label} onChange={(n) => set(f.key, n)} />
+          <NumControl value={v == null ? f.min : Number(v)} min={f.min} max={f.max} step={f.step} label={f.label} onChange={(n) => set(f.key, n)} />
         </View>
       )}
       {f.kind === 'enum' && (
@@ -192,8 +207,92 @@ function FieldRow({ f, rules, set }: { f: Field; rules: Record<string, unknown>;
 
 // ─── Section for the module manage screen ────────────────────────────────────────────────────────────────────
 
+/** One-tap choices volleyball organisers ask for: 25 or 15 points, 3 or 2 sets to win. */
+function VolleyballQuickChoices({ draft, setField }: { draft: SetsRules; setField: (key: string, v: unknown) => void }) {
+  return (
+    <>
+      <View style={{ gap: 6 }}>
+        <ThemedText variant="label" muted>
+          Points per set
+        </ThemedText>
+        <View style={styles.wrap}>
+          {[25, 15].map((n) => (
+            <Chip key={n} label={`${n} points`} selected={draft.pointsToWin === n} onPress={() => setField('pointsToWin', n)} />
+          ))}
+        </View>
+        <ThemedText variant="caption" muted>
+          The deciding set is played to {draft.deciderPoints ?? draft.pointsToWin}.
+        </ThemedText>
+      </View>
+      <View style={{ gap: 6 }}>
+        <ThemedText variant="label" muted>
+          Sets to win the match
+        </ThemedText>
+        <View style={styles.wrap}>
+          {[3, 2].map((n) => (
+            <Chip key={n} label={`${n} sets (best of ${2 * n - 1})`} selected={draft.bestOf === 2 * n - 1} onPress={() => setField('bestOf', 2 * n - 1)} />
+          ))}
+        </View>
+        <ThemedText variant="caption" muted>
+          Each round of the draw has its own “best of”, and that decides a match. After saving, you can set all rounds to match.
+        </ThemedText>
+      </View>
+    </>
+  );
+}
+
+/** Rounds whose "best of" differs from the sport's rules, with a button to bring them in line. */
+function RoundsMismatch({ rounds, bestOf, onSaved }: { rounds: TournamentRound[]; bestOf: number; onSaved: () => void | Promise<void> }) {
+  const theme = useTheme();
+  const [busy, setBusy] = useState(false);
+  const off = rounds.filter((r) => r.best_of !== bestOf);
+  if (off.length === 0) return null;
+
+  const apply = async () => {
+    setBusy(true);
+    try {
+      for (const r of off) {
+        await updateRound(r.id, { name: r.name, best_of: bestOf, rules_text: r.rules_text, scheduled_start: r.scheduled_start });
+      }
+      toast('Rounds updated', `Every round is now best of ${bestOf}.`);
+    } catch (e) {
+      toast('Couldn’t update every round', friendlyTournamentError(e), 'error');
+    } finally {
+      setBusy(false);
+      await onSaved();
+    }
+  };
+
+  return (
+    <View style={[styles.box, { borderColor: theme.warning, backgroundColor: 'rgba(245,158,11,0.14)' }]} accessibilityRole="alert">
+      <ThemedText style={{ fontWeight: '800' }}>
+        {off.length} of {rounds.length} rounds are not best of {bestOf}
+      </ThemedText>
+      <ThemedText>A match plays its round’s “best of”, not the number in these rules. New rounds start at best of 1.</ThemedText>
+      <BarButton
+        label={busy ? 'Updating…' : `Set all rounds to best of ${bestOf}`}
+        disabled={busy}
+        onPress={() =>
+          alert('Change the rounds?', `All ${rounds.length} rounds will be best of ${bestOf}. Matches already started keep their rules.`, [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Change rounds', onPress: () => void apply() },
+          ])
+        }
+      />
+    </View>
+  );
+}
+
 /** "Live scoring rules": preset + the family's settings. Applies to matches started afterwards. */
-export function ModuleRulesSection({ module, onSaved }: { module: TournamentModule; onSaved: () => void | Promise<void> }) {
+export function ModuleRulesSection({
+  module,
+  rounds,
+  onSaved,
+}: {
+  module: TournamentModule;
+  rounds?: TournamentRound[];
+  onSaved: () => void | Promise<void>;
+}) {
   const theme = useTheme();
   const enabled = useFlag('live_scoring', false);
   const doublesModule = module.participant_type === 'team' && module.roster_max === 2;
@@ -209,6 +308,8 @@ export function ModuleRulesSection({ module, onSaved }: { module: TournamentModu
   const allowed = (id: string) => !scoringGames || ['sets', 'tennis'].includes(PRESETS[id].family);
 
   if (!enabled) return null;
+
+  const roundsShouldBe = expectedBestOf(module.sport, module.sport_key, module.live_rules);
 
   const choosePreset = (id: string) => {
     const next = { ...PRESETS[id] } as LiveRules;
@@ -249,6 +350,9 @@ export function ModuleRulesSection({ module, onSaved }: { module: TournamentModu
           }}
         />
       </View>
+      {rounds && roundsShouldBe != null && module.status !== 'completed' && module.status !== 'cancelled' && (
+        <RoundsMismatch rounds={rounds} bestOf={roundsShouldBe} onSaved={onSaved} />
+      )}
 
       <BottomSheet visible={open} onClose={() => setOpen(false)} height="92%">
         <SheetScrollView contentContainerStyle={{ gap: Spacing.md, paddingBottom: Spacing.xl }} keyboardShouldPersistTaps="handled">
@@ -277,6 +381,8 @@ export function ModuleRulesSection({ module, onSaved }: { module: TournamentModu
               </>
             )}
           </View>
+
+          {draft.family === 'sets' && gameWord(draft) === 'Set' && <VolleyballQuickChoices draft={draft} setField={setField} />}
 
           {FIELDS[draft.family].map((f) => (
             <FieldRow key={f.key} f={f} rules={draft as unknown as Record<string, unknown>} set={setField} />

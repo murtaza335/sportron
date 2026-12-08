@@ -101,7 +101,7 @@ src/
 └── constants/theme.ts          # Design tokens (colors, spacing, radius)
 
 supabase/
-├── migrations/                 # 002 … 146 (next = 147) + a few un-numbered early files. schema.sql is STALE (only a few tables) — migrations are the source of truth
+├── migrations/                 # 002 … 147 (next = 148) + a few un-numbered early files. schema.sql is STALE (only a few tables) — migrations are the source of truth
 └── functions/                  # send-notification, send-chat-notification, streak-cron, community-engagement-cron, _shared/fcm.ts (cloudinary-destroy is an empty folder)
 ```
 
@@ -416,6 +416,16 @@ tournament_entries / tournament_rounds / tournament_matches   -- migration 084 (
 - Enforced by `_push_paused()` at the top of both trigger functions `notify_fcm_push` and `notify_chat_fcm_push` (**keep that check when redefining them**; any new push path needs it too). Chat messages and inbox rows are still saved; skipped pushes are dropped, never replayed. No app or edge function change
 - Tests: `docs/admin-panel/sql-tests-push-pause.sql` (local harness only)
 
+### 20. Professional scoreboards (migration 147; plan, build log + rollout checklist in [`docs/live-match/PLAN-pro-scoreboards.md`](docs/live-match/PLAN-pro-scoreboards.md))
+- Volleyball, basketball (FIBA 2026), badminton and table tennis. Feature flag **`pro_scoreboards`** (OFF) gates the boards and the organiser's settings; the **rule fixes and referee controls are part of `live_scoring`** and are not behind it
+- **Engine** (all new rules / snapshot fields optional, so older rows and builds still work; add NEW KEYS, never new values of an existing key): `timeoutSeconds`, `timeoutScope`, `intervalSeconds`, `breakSeconds`, `clock` set|match, `term`, FIBA `otFoulsCarry`, `lateTimeoutSeconds/Max`, `shortBreakSeconds`, `halfTimeSeconds`, `tenths`, `shotClock(Short)`, `playerFouls`. `resolveRules` upgrades defaults inside rules saved by older builds (FIBA penalty 4, table-tennis match timeout)
+- **A match plays its round's best-of** (new rounds default to 1). `expectedBestOf` drives the warnings and "Set all rounds to best of N"
+- **Boards** = `src/lib/live/scoreboard/` (PURE: model → shapes on a 1600×900 canvas, seven-segment digits drawn as shapes), rendered by `live/src/Board.tsx` (SVG) and `components/live/ScoreboardView.tsx` (react-native-svg), so the organiser's preview is the hall picture. Look settings = `live_display.board` (ranges mirrored in `_live_board_style_clean` — change both together); per-sport overrides under `board.modules[<module id>]`
+- **Server**: `tournament_entries.short_name` (`set_entry_short_name`, `get_module_short_names`), live boards carry `rules`, `short`, `players` (public name + shirt number only; **basketball rosters are omitted from the public screen unless switched on**) and `pro_boards`; `get_live_match` adds `board_style`
+- Snapshot limit stays 8 KB; `players` stores only ids with a foul or point
+- Not built: cards, table-tennis expedite, per-TV look overrides. Guests see the plain live match view (flags need a sign-in)
+- **Rules audit** ([`PLAN-rules-audit.md`](docs/live-match/PLAN-rules-audit.md), no migration): checked against ITTF Statutes 2026, BWF Laws 2025/2026, FIBA 2026. Badminton's default preset is date-based (`defaultPresetId(..., now)`: `badminton_15` = BWF 3 × 15 from **4 Jan 2027**); volleyball `nextSetServe: 'alternate'` (FIVB: the side that didn't serve first serves first; deciding set = toss reminder) + set-break countdowns; beach `changeEndsEvery` 7 / `deciderChangeEndsEvery` 5; `setServer` works in the break / at 0–0 (referee "⇄ Serve" button); table-tennis doubles from game 2 swaps both pairs' order together (ITTF 2.13.4)
+
 ### Notification Types
 See `NotificationType` in `src/types/index.ts` (43 types, `match_pending` … `tournament_module_completed`; `session_chat_message`/`session_chat_reply`/`community_chat_message`/`community_chat_reply` are FCM-only and never stored in `in_app_notifications`). The DB `in_app_notifications.type` check constraint (migrations 008/014/034/071/077/079/082/088) is the source of truth for stored types and also allows `member_joined`, `community_engagement` and `new_community`, which are **not** in the TS union yet — **adding any new notification type requires a migration extending that check constraint** (a past bug: streak types were inserted before the constraint allowed them, fixed in 071).
 
@@ -434,7 +444,7 @@ See `NotificationType` in `src/types/index.ts` (43 types, `match_pending` … `t
 - Every `SECURITY DEFINER` function must start with an `auth.uid()` guard (049). New RPCs: `RETURNS TABLE (...)` with explicit columns, not `SETOF RECORD` (074/076 fixed "materialize mode required")
 - Defense in depth lives in DB triggers/RLS, not just UI (e.g. 044 closed a self-promote-to-admin hole, 061 validates match participants, 063 forces session `expires_at`). Don't rely on client checks
 - Migration `056_future_restrict_community_members_rls.sql` is intentionally **not applied** until all installed builds use `get_community_admin_ids`
-- `supabase/schema.sql` is stale — use the numbered migrations as the schema history. Next migration number: **147**
+- `supabase/schema.sql` is stale — use the numbered migrations as the schema history. Next migration number: **148**
 
 ### Server-side hardening (migrations 098–119 — see `bugreport.md`)
 - **Guards live in the DB, silently or loudly**: `guard_commitment_write` (100: state machine + capacity + feedback rules, error codes `SESSION_FULL`/`NOT_ALLOWED`/…), `guard_community_match_update` + forced-pending inserts (101), `guard_session_write` (110: date/participant limits, no delete with accepted participants), `guard_profile_protected_columns` (105: streak/completed counters are **trigger-owned**, client writes are silently reverted — `updateStreak()` now just calls `record_streak_activity`), `guard_community_member_stats` (112), chat sender snapshot/identity triggers (106) and reply/length rules (111), username/bio rules (116) and Cloudinary-only image URLs (113) validated **on change only** — never add a `CHECK` (even `NOT VALID`) on legacy-capable columns: it is evaluated on every UPDATE of the row and would block unrelated updates.

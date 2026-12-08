@@ -267,8 +267,10 @@ const scoreTo = (a, b) => {
   eq([h.state, h.winner], ['decided', 'a'], '3x3 first to 21 ends the match at once');
   // bonus indicator
   let b = L.initSnapshot(r);
-  b = run(r, b, Array.from({ length: 5 }, () => ({ t: 'counter', side: 'a', key: 'fouls', delta: 1 })));
-  eq(L.inBonus(b, r, 'b'), true, 'opponent in the bonus after 5 team fouls');
+  b = run(r, b, Array.from({ length: 3 }, () => ({ t: 'counter', side: 'a', key: 'fouls', delta: 1 })));
+  eq(L.inBonus(b, r, 'b'), false, 'three team fouls: no penalty yet');
+  b = run(r, b, [{ t: 'counter', side: 'a', key: 'fouls', delta: 1 }]);
+  eq(L.inBonus(b, r, 'b'), true, 'FIBA 42.1.1: opponent in the bonus after 4 team fouls');
 }
 
 // ── Football ─────────────────────────────────────────────────────────────────
@@ -743,6 +745,521 @@ const scoreTo = (a, b) => {
   ok(g.swappedPair !== L.serviceCall(g, tt3).side && before !== null, 'the swapped pair is the receiving one');
   g = L.reduce(g, { t: 'unpoint', side: 'a' }, tt3);
   ok(g.swappedPair === null, 'correcting below 5 undoes the swap');
+}
+
+// ── Official rule fixes (docs/live-match/PLAN-pro-scoreboards.md §2) ──────────
+const foul = (side, delta = 1) => ({ t: 'counter', side, key: 'fouls', delta });
+const toBreak = [{ t: 'endPeriod', at: 0 }];
+const next = { t: 'nextPeriod' };
+{
+  // FIBA 42.1.2–42.1.3: overtime fouls are 4th-quarter fouls; interval fouls count in the next period
+  const r = rules('basketball_fiba');
+  let s = L.initSnapshot(r);
+  s = run(r, s, [foul('a'), foul('a'), ...toBreak]);
+  s = run(r, s, [foul('a')]); // during the interval
+  s = run(r, s, [next]);
+  eq(s.counters.a.fouls, 1, 'interval foul carries into Q2, Q1 fouls are reset');
+  s = run(r, s, [...toBreak, next, ...toBreak, next]); // into Q4
+  eq(s.counters.a.fouls, 0, 'fouls reset each quarter');
+  s = run(r, s, [foul('a'), foul('a'), foul('a'), ...toBreak, foul('b'), next]);
+  eq([s.period, s.counters.a.fouls, s.counters.b.fouls], [5, 3, 1], 'overtime keeps the 4th-quarter fouls and adds interval fouls');
+  s = run(r, s, [foul('a'), ...toBreak, next]);
+  eq(s.counters.a.fouls, 4, 'a second overtime still keeps them');
+  // NBA preset still resets in overtime
+  const n = rules('basketball_nba');
+  let t = L.initSnapshot(n);
+  t = run(n, t, [...toBreak, next, ...toBreak, next, ...toBreak, next, foul('a'), ...toBreak, next]);
+  eq(t.counters.a.fouls, 0, 'other presets are unchanged');
+}
+{
+  // FIBA 18.2.5: at most 2 timeouts once Q4 shows 2:00 or less
+  const r = rules('basketball_fiba');
+  let s = L.initSnapshot(r, { at: 0 });
+  const to = (side, at, delta = 1) => ({ t: 'counter', side, key: 'timeouts', delta, at });
+  s = run(r, s, [...toBreak, next, ...toBreak, next, ...toBreak, next]); // Q4
+  eq(s.period, 4, 'in Q4');
+  eq(L.timeoutsAllowed(s, r, 'a', 0), 3, '3 in the second half before the late window');
+  const late = run(r, s, [{ t: 'clockSet', ms: 8 * 60000, at: 0 }]);
+  eq(L.timeoutsLeft(late, r, 'a', 0), 2, 'at 2:00 with none taken only 2 remain');
+  let u = run(r, late, [to('a', 0), to('a', 0)]);
+  eq([u.counters.a.timeouts, L.timeoutsLeft(u, r, 'a', 0), L.timeoutsLeft(u, r, 'b', 0)], [2, 0, 2], 'both late timeouts used');
+  u = run(r, u, [to('a', 0, -1)]);
+  eq(L.timeoutsLeft(u, r, 'a', 0), 1, 'removing one gives it back');
+  const early = run(r, s, [to('a', 0), { t: 'clockSet', ms: 9 * 60000, at: 0 }]);
+  eq(L.timeoutsLeft(early, r, 'a', 0), 2, 'one taken early leaves 2');
+  const two = run(r, s, [to('a', 0), to('a', 0), { t: 'clockSet', ms: 9 * 60000, at: 0 }]);
+  eq(L.timeoutsLeft(two, r, 'a', 0), 1, 'two taken early leave 1');
+  const running = run(r, s, [{ t: 'clockSet', ms: 7 * 60000, at: 0 }, { t: 'clockStart', at: 0 }]);
+  eq([L.timeoutsLeft(running, r, 'a', 30000), L.timeoutsLeft(running, r, 'a', 61000)], [3, 2], 'follows the running clock');
+}
+{
+  // Table tennis: one timeout per match; volleyball: 2 per set
+  const tt = rules('table_tennis_11');
+  let s = L.initSnapshot(tt);
+  s = run(tt, s, [{ t: 'timeout', side: 'a', delta: 1 }, { t: 'timeout', side: 'a', delta: 1 }]);
+  eq(s.timeouts.a, 1, 'table tennis allows one timeout');
+  s = run(tt, s, [...pts('a', 11), { t: 'nextGame' }]);
+  eq(s.timeouts.a, 1, 'it stays used in the next game');
+  const vb = rules('volleyball_25');
+  let v = L.initSnapshot(vb);
+  v = run(vb, v, [{ t: 'timeout', side: 'a', delta: 1 }, ...pts('a', 25), { t: 'nextGame' }]);
+  eq(v.timeouts.a, 0, 'volleyball timeouts reset each set');
+}
+{
+  // Wording
+  const vb = rules('volleyball_25');
+  const v = run(vb, L.initSnapshot(vb), pts('a', 24));
+  const sum = L.summarize(v, vb, { names: { a: 'Eagles', b: 'Falcons' } });
+  eq(sum.line, 'Set 1 · Set point Eagles', 'volleyball talks about sets');
+  eq(L.summarize(run(vb, v, pts('a', 1)), vb).state_label, 'Set break', 'set break');
+  const old = { ...vb };
+  delete old.term;
+  eq(L.gameWord(old), 'Set', 'rules stored before `term` existed still say Set');
+  eq(L.gameWord(rules('badminton_21')), 'Game', 'badminton says Game');
+  const v15 = rules('volleyball_15');
+  eq(run(v15, L.initSnapshot(v15), pts('a', 15)).state, 'break', '15-point set');
+}
+{
+  // Rules saved by an older build get the corrected defaults; newer saved choices are kept
+  const strip = (r, keys) => {
+    const o = { ...r };
+    for (const k of keys) delete o[k];
+    return o;
+  };
+  const oldFiba = { ...strip(rules('basketball_fiba'), ['otFoulsCarry', 'lateTimeoutSeconds', 'lateTimeoutMax']), bonusAt: 5 };
+  const f = L.resolveRules({ sport: 'basketball', liveRules: oldFiba });
+  eq([f.bonusAt, f.otFoulsCarry, f.lateTimeoutMax], [4, true, 2], 'old saved FIBA rules are upgraded');
+  const mine = L.resolveRules({ sport: 'basketball', liveRules: { ...rules('basketball_fiba'), bonusAt: 5 } });
+  eq(mine.bonusAt, 5, 'a value saved by a current build is respected');
+  const oldTt = { ...strip(rules('table_tennis_11'), ['timeoutScope', 'term']), timeoutsPerSet: null };
+  const t = L.resolveRules({ sport: 'table_tennis', liveRules: oldTt });
+  eq([t.timeoutsPerSet, t.timeoutScope], [1, 'match'], 'old saved table tennis rules get the match timeout');
+}
+
+// ── Timers, countdowns, shot clock, players (PLAN-pro-scoreboards §5.2) ───────
+const T = 1_000_000;
+const ptAt = (side, at) => ({ t: 'point', side, at });
+{
+  // volleyball: set timer + 30 s timeout
+  const r = rules('volleyball_25');
+  let s = L.initSnapshot(r);
+  ok(!s.setClock, 'no timer before the first rally');
+  s = run(r, s, [ptAt('a', T)]);
+  eq([s.setClock.running, L.clockElapsed(s.setClock, T + 5000)], [true, 5000], 'set timer starts with the first rally');
+  s = run(r, s, [{ t: 'takeTimeout', side: 'b', at: T + 10000 }]);
+  eq([s.timeouts.b, s.pause.kind, s.pause.seconds], [1, 'timeout', 30], 'timeout counted and counting down');
+  eq(L.pauseRemaining(s.pause, T + 22000), 18000, '30 → 0 countdown');
+  const sum = L.summarize(s, r, { at: T + 22000 });
+  eq([sum.pause.remaining_ms, sum.pause.side, sum.clock.elapsed_ms], [18000, 'b', 22000], 'summary carries countdown and set duration');
+  ok(!L.summarize(s, r, { at: T + 41000 }).pause, 'an expired countdown is left out');
+  s = run(r, s, [{ t: 'takeTimeout', side: 'b', at: T + 50000 }]);
+  eq(run(r, s, [{ t: 'takeTimeout', side: 'b', at: T + 60000 }]).timeouts.b, 2, 'never more than 2 per set');
+  s = run(r, s, [ptAt('b', T + 61000)]);
+  eq(s.pause, null, 'a rally ends the countdown');
+  s = run(r, s, Array.from({ length: 24 }, (_, i) => ptAt('a', T + 100000 + i)));
+  eq([s.state, s.setClock.running], ['break', false], 'set timer stops when the set ends');
+  s = run(r, s, [{ t: 'nextGame', at: T + 200000 }]);
+  eq([s.setClock.running, s.setClock.elapsedMs, s.timeouts.b], [false, 0, 0], 'new set: timer at zero, timeouts back');
+  s = run(r, s, [ptAt('a', T + 210000)]);
+  eq(L.clockElapsed(s.setClock, T + 213000), 3000, 'second set timed on its own');
+}
+{
+  // badminton: match timer, interval at 11, break between games
+  const r = rules('badminton_21');
+  let s = L.initSnapshot(r);
+  s = run(r, s, Array.from({ length: 10 }, () => ptAt('a', T)));
+  ok(!s.pause, 'no interval at 10');
+  s = run(r, s, [ptAt('a', T + 1000)]);
+  eq([s.pause.kind, s.pause.seconds], ['interval', 60], 'interval at 11');
+  s = run(r, s, [ptAt('b', T + 70000)]);
+  eq(s.pause, null, 'play resumes');
+  s = run(r, s, Array.from({ length: 11 }, () => ptAt('b', T + 80000)));
+  ok(!s.pause, 'only the first side to 11 starts the interval');
+  s = run(r, s, Array.from({ length: 10 }, () => ptAt('a', T + 90000)));
+  eq([s.state, s.pause.seconds, s.setClock.running], ['break', 120, true], 'break between games; match timer keeps running');
+  s = run(r, s, [{ t: 'nextGame', at: T + 95000 }]);
+  eq([s.pause, s.setClock.running], [null, true], 'next game');
+  s = run(r, s, Array.from({ length: 21 }, () => ptAt('a', T + 100000)));
+  eq([s.state, s.setClock.running, s.pause ?? null], ['decided', false, null], 'timer stops with the match');
+  // the same match without timestamps still works (older actions)
+  const bare = run(r, L.initSnapshot(r), pts('a', 11));
+  ok(!bare.pause && !bare.setClock, 'actions without a time start no timers');
+}
+{
+  // table tennis timeout; doubles player order
+  const r = rules('table_tennis_11', { doubles: true });
+  let s = run(r, L.initSnapshot(r), [{ t: 'takeTimeout', side: 'a', at: T }]);
+  eq(s.pause.seconds, 60, 'table tennis timeout is one minute');
+  s = run(r, s, [{ t: 'timeout', side: 'a', delta: -1 }]);
+  eq([s.timeouts.a, s.pause], [0, null], 'taking it back ends the countdown');
+  eq(L.memberIndex(s, 'a', 1), 0, 'first listed member is player 1');
+  s = run(r, s, [{ t: 'swapPlayers', side: 'a' }]);
+  eq([L.memberIndex(s, 'a', 1), L.memberIndex(s, 'a', 2), L.memberIndex(s, 'b', 1)], [1, 0, 0], 'swapped pair');
+}
+{
+  // basketball: tenths, shot clock, breaks, timeout
+  eq(L.formatClock(540_500, 'down', 600_000, true), '59.5', 'tenths in the last minute');
+  eq(L.formatClock(540_000, 'down', 600_000, true), '1:00', 'exactly a minute');
+  eq(L.formatClock(540_040, 'down', 600_000, true), '1:00', 'just under a minute rounds up to 1:00');
+  eq(L.formatClock(599_950, 'down', 600_000, true), '0.1', 'tenths round up');
+  eq(L.formatClock(600_000, 'down', 600_000, true), '0.0', 'zero');
+  eq(L.formatClock(540_500, 'down', 600_000), '1:00', 'no tenths unless asked');
+  const r = rules('basketball_fiba');
+  let s = L.initSnapshot(r, { at: T });
+  eq(L.shotRemaining(s, T), 24000, 'shot clock ready');
+  s = run(r, s, [{ t: 'clockStart', at: T }]);
+  eq(L.shotRemaining(s, T + 4000), 20000, 'runs with the game clock');
+  s = run(r, s, [{ t: 'clockStop', at: T + 4000 }]);
+  eq(L.shotRemaining(s, T + 9000), 20000, 'stops with it');
+  s = run(r, s, [{ t: 'shotReset', to: 14, at: T + 9000 }]);
+  eq([L.shotRemaining(s, T + 20000), s.shot.base], [14000, 14], 'reset to 14 while stopped stays put');
+  s = run(r, s, [{ t: 'clockStart', at: T + 20000 }, { t: 'shotReset', to: 24, at: T + 22000 }]);
+  eq(L.shotRemaining(s, T + 25000), 21000, 'reset while running keeps running');
+  eq(L.shotRemaining(s, T + 90000), 0, 'never below zero');
+  const nearEnd = run(r, s, [{ t: 'clockSet', ms: 590_000, at: T + 25000 }]);
+  eq(L.shotVisible(nearEnd, r, T + 25000), false, 'blanked when the period has less time left');
+  eq(L.shotVisible(s, r, T + 25000), true, 'otherwise shown');
+  ok(L.summarize(s, r, { at: T + 25000 }).shot.remaining_ms === 21000, 'summary carries the shot clock');
+  s = run(r, s, [{ t: 'takeTimeout', side: 'a', at: T + 30000 }]);
+  eq([s.clock.running, s.shot.running, s.counters.a.timeouts, s.pause.seconds], [false, false, 1, 60], 'timeout stops both clocks');
+  s = run(r, s, [{ t: 'clockStart', at: T + 95000 }]);
+  eq(s.pause, null, 'restarting the clock ends the timeout');
+  s = run(r, s, [{ t: 'clockStop', at: T + 96000 }, { t: 'takeTimeout', side: 'a', at: T + 97000 }]);
+  eq(s.counters.a.timeouts, 2, 'second first-half timeout');
+  eq(run(r, s, [{ t: 'takeTimeout', side: 'a', at: T + 99000 }]).counters.a.timeouts, 2, 'no third in the first half');
+  s = run(r, s, [{ t: 'endPeriod', at: T + 100000 }]);
+  eq([s.pause.seconds, s.shot.running], [120, false], '2 minute interval after Q1');
+  s = run(r, s, [{ t: 'nextPeriod' }]);
+  eq([s.pause, s.shot.base, L.shotRemaining(s, T + 200000)], [null, 24, 24000], 'new quarter resets the shot clock');
+  s = run(r, s, [{ t: 'endPeriod', at: T + 300000 }]);
+  eq(s.pause.seconds, 900, '15 minute half-time');
+  eq(L.summarize(s, r, { at: T + 300000 }).clock.tenths, true, 'viewers know to show tenths');
+}
+{
+  // basketball players
+  const r = rules('basketball_fiba');
+  let s = L.initSnapshot(r, { at: T });
+  const pf = (delta = 1) => ({ t: 'playerFoul', side: 'a', player: 'p1', delta });
+  s = run(r, s, [pf(), { t: 'score', side: 'a', value: 3, player: 'p1' }]);
+  eq([s.players.p1, s.counters.a.fouls, s.scores.a], [{ s: 'a', f: 1, p: 3 }, 1, 3], 'player foul counts for the team; points credited');
+  s = run(r, s, [pf(), pf(), pf(), pf(), pf()]);
+  eq([s.players.p1.f, s.counters.a.fouls], [5, 5], 'five fouls is the maximum');
+  s = run(r, s, [{ t: 'score', side: 'a', value: -1, player: 'p1' }]);
+  eq(s.players.p1.p, 2, 'correction takes the point from the player');
+  s = run(r, s, [{ t: 'playerFoul', side: 'b', player: 'p2', delta: 1 }, { t: 'playerFoul', side: 'b', player: 'p2', delta: -1 }]);
+  ok(!('p2' in s.players) && s.counters.b.fouls === 0, 'players with nothing recorded are dropped');
+  const off = rules('basketball_fiba', { playerFouls: false });
+  const o = L.initSnapshot(off);
+  eq(run(off, o, [pf()]), o, 'ignored when player fouls are off');
+  ok(JSON.stringify(Array.from({ length: 24 }).reduce((x, _, i) => run(r, x, [{ t: 'playerFoul', side: 'a', player: `00000000-0000-0000-0000-0000000000${10 + i}`, delta: 1 }]), L.initSnapshot(r))).length < 4000, 'a full roster stays well inside the 8 KB snapshot limit');
+}
+{
+  // possession and undo behaviour
+  const r = rules('basketball_fiba');
+  let tl = L.newTimeline(L.initSnapshot(r, { at: T }));
+  const act = (a) => (tl = L.applyAction(tl, a, r));
+  act({ t: 'possession', side: 'a' });
+  eq(tl.present.possession, 'a', 'arrow set');
+  act({ t: 'clockStart', at: T });
+  act({ t: 'score', side: 'a', value: 2, at: T + 3000 });
+  act({ t: 'shotReset', to: 24, at: T + 5000 });
+  tl = L.undo(tl, T + 8000);
+  eq([tl.present.scores.a, tl.present.clock.running, L.shotRemaining(tl.present, T + 8000)], [0, true, 21000], 'undo keeps both clocks');
+  tl = L.undo(tl, T + 8000);
+  ok(!tl.present.possession, 'possession can be undone');
+  tl = L.newTimeline(L.initSnapshot(r, { at: T }));
+  act({ t: 'takeTimeout', side: 'a', at: T });
+  tl = L.undo(tl, T + 1000);
+  eq([tl.present.counters.a.timeouts, tl.present.pause ?? null], [0, null], 'undo a timeout');
+  tl = L.redo(tl, T + 2000);
+  eq(tl.present.pause.kind, 'timeout', 'redo brings the running countdown back');
+  tl = L.newTimeline(L.initSnapshot(r, { at: T }));
+  act({ t: 'clockStart', at: T });
+  act({ t: 'endPeriod', at: T + 600000 });
+  tl = L.undo(tl, T + 601000);
+  tl = L.redo(tl, T + 602000);
+  eq([tl.present.state, tl.present.clock.running], ['break', false], 'redoing end of period leaves the clock stopped');
+}
+{
+  // undo across a set end keeps the set timer honest
+  const r = rules('volleyball_25');
+  let tl = L.newTimeline(L.initSnapshot(r));
+  const act = (a) => (tl = L.applyAction(tl, a, r));
+  for (let i = 0; i < 25; i++) act(ptAt('a', T + i * 1000));
+  eq(tl.present.setClock.running, false, 'stopped at set end');
+  tl = L.undo(tl, T + 60000);
+  eq([tl.present.state, tl.present.setClock.running, L.clockElapsed(tl.present.setClock, T + 60000)], ['live', true, 60000], 'undoing set point resumes the real set duration');
+  tl = L.redo(tl, T + 61000);
+  eq([tl.present.state, tl.present.setClock.running], ['break', false], 'redo stops it again');
+  let u = L.newTimeline(L.initSnapshot(r));
+  u = L.applyAction(u, ptAt('a', T), r);
+  u = L.undo(u, T + 1000);
+  ok(u.present.cur.a === 0 && u.present.setClock.running, 'undoing the first point does not stop a started set');
+}
+
+// ── Professional scoreboards (PLAN-pro-scoreboards §3–4) ──────────────────────
+const boardRow = (r, snap, names, extra = {}) => ({
+  match_id: 'm', module_id: 'mod', module_name: 'Sport', sport: extra.sport ?? 'other', custom_sport_name: null, scoring_mode: 'score',
+  stage_number: 1, bracket_side: null, round_number: 1, match_number: 1, round_name: 'Final', code: null, status: 'scheduled',
+  scheduled_at: null, venue: null, court: 'Court 1',
+  a: { id: 'a', name: names.a, fields: [], players: extra.pa, short: extra.shortA },
+  b: { id: 'b', name: names.b, fields: [], players: extra.pb },
+  rules: r, state: snap.state === 'decided' ? 'live' : snap.state, family: r.family, snapshot: snap,
+  summary: L.summarize(snap, r, { names, at: extra.at ?? T }), updated_at: new Date(extra.at ?? T).toISOString(),
+});
+const texts = (pic) => pic.shapes.filter((s) => s.k === 'text').map((s) => s.text);
+/** Every shape lies on the canvas and has real numbers. */
+const inside = (pic, name) => {
+  for (const s of pic.shapes) {
+    const xs = [], ys = [];
+    if (s.k === 'rect') { xs.push(s.x, s.x + s.w); ys.push(s.y, s.y + s.h); }
+    if (s.k === 'circle') { xs.push(s.cx - s.r, s.cx + s.r); ys.push(s.cy - s.r, s.cy + s.r); }
+    if (s.k === 'poly') for (const p of s.points.split(' ')) { const [x, y] = p.split(',').map(Number); xs.push(x); ys.push(y); }
+    if (s.k === 'text') {
+      const w = L.textWidth(s.text, s.size);
+      const left = s.anchor === 'start' ? s.x : s.anchor === 'end' ? s.x - w : s.x - w / 2;
+      xs.push(left, left + w); ys.push(s.y - s.size * 0.75, s.y);
+    }
+    const bad = [...xs, ...ys].some((n) => !Number.isFinite(n)) || Math.min(...xs) < -1 || Math.max(...xs) > 1601 || Math.min(...ys) < -1 || Math.max(...ys) > 901;
+    if (bad) ok(false, `${name}: shape leaves the canvas ${JSON.stringify(s)}`);
+  }
+  passed++;
+};
+const everySetting = (m, now, name) => {
+  for (const theme of ['led', 'modern', 'light']) {
+    for (const scale of [70, 100, 160]) {
+      for (const players of [undefined, true, false]) {
+        const style = L.resolveBoardStyle({ theme, name_scale: scale, score_scale: Math.min(scale, 140), clock_scale: Math.min(scale, 140), show: players === undefined ? {} : { players } });
+        inside(L.boardPicture(L.boardModel(m, now), style), `${name} ${theme} ${scale} ${players}`);
+      }
+    }
+  }
+};
+{
+  eq(L.autoShortName('Eagles'), 'Eagles', 'short names are left alone');
+  eq(L.autoShortName('Northern Falcons Basketball Club'), 'NFBC', 'team initials');
+  eq(L.autoShortName('Muhammad Abdullah Siddiqui', true), 'M. Siddiqui', 'person');
+  eq(L.autoShortName('Ali Razaullah / Hamza Khan'), 'Razaull/Khan', 'doubles surnames');
+  ok(L.autoShortName('A'.repeat(60)).length <= 14, 'bounded');
+  const long = 'Extraordinarily Long Team Name That Cannot Fit';
+  const f = L.fitText(long, 300, 80);
+  ok(L.textWidth(f.text, f.size) <= 300, 'fitted text never overflows');
+  eq(L.fitText('AB', 300, 80), { text: 'AB', size: 80 }, 'short text keeps its size');
+  eq(L.segments('18', 100, 100, 100, '#fff').length, 2 + 7, 'seven segments: 1 has two bars, 8 has seven');
+  ok(L.segWidth('88:88', 100) > L.segWidth('88', 100), 'colon adds width');
+  const st = L.resolveBoardStyle({ name_scale: 500, theme: 'neon', colors: { a: 'blue', b: 'pink' }, modules: { x: { theme: 'light', show: { serve: false } } } });
+  eq([st.name_scale, st.theme, st.colors], [160, 'led', { a: 'blue', b: null }], 'out-of-range and unknown values are made safe');
+  const mod = L.resolveBoardStyle({ name_scale: 120, modules: { x: { theme: 'light', show: { serve: false } } } }, 'x');
+  eq([mod.theme, mod.name_scale, mod.show.serve, mod.show.sets], ['light', 120, false, true], 'sport settings override the tournament ones');
+}
+{
+  const r = rules('volleyball_25');
+  const names = { a: 'Eagles', b: 'Falcons' };
+  let s = L.initSnapshot(r, { firstServer: 'a' });
+  s = run(r, s, [...Array.from({ length: 25 }, () => ptAt('a', T)), { t: 'nextGame', at: T }, ptAt('b', T), { t: 'takeTimeout', side: 'a', at: T + 5000 }]);
+  const m = boardRow(r, s, names, { at: T + 5000 });
+  eq(L.boardKind(m), 'volleyball', 'volleyball board');
+  let b = L.boardModel(m, T + 8000);
+  eq([b.period, b.sides.a.setsWon, b.sides.b.score, b.sides.b.serving, b.sides.a.timeoutsLeft, b.games.length], ['2', 1, '1', true, 1, 5], 'volleyball model');
+  eq([b.pause.text, b.pause.label], ['0:27', 'TIMEOUT EAGLES'], 'timeout counts down on the viewer side');
+  eq(b.clock.text, '0:08', 'set duration keeps running');
+  eq(L.boardModel(m, T + 40000).pause, null, 'countdown disappears at zero');
+  const pic = L.boardPicture(b, L.resolveBoardStyle({}));
+  const t = texts(pic);
+  ok(t.includes('EAGLES') && t.includes('FALCONS') && t.includes('SETS WON') && t.includes('TIMEOUTS LEFT'), 'names instead of home / visitor');
+  ok(!t.some((x) => /HOME|VISITOR|FAIR/.test(x)), 'no home, visitor or fair play');
+  ok(!texts(L.boardPicture(b, L.resolveBoardStyle({ show: { timeouts: false, sets: false } }))).some((x) => x === 'SETS WON' || x === 'TIMEOUTS LEFT'), 'parts can be hidden');
+  ok(texts(L.boardPicture(b, L.resolveBoardStyle({ uppercase: false }))).includes('Eagles'), 'case follows the setting');
+  everySetting(m, T + 8000, 'volleyball');
+  everySetting(boardRow(r, s, { a: 'W'.repeat(60), b: 'Muhammad Abdullah Siddiqui and Friends' }), T, 'volleyball long names');
+}
+{
+  const r = rules('basketball_fiba');
+  const roster = (p) => Array.from({ length: 12 }, (_, i) => ({ id: p + i, name: `Player Number ${i}`, number: i + 4 }));
+  let s = L.initSnapshot(r, { at: T });
+  s = run(r, s, [
+    { t: 'clockSet', ms: 545000, at: T }, { t: 'clockStart', at: T }, { t: 'score', side: 'a', value: 3, player: 'a1' },
+    { t: 'playerFoul', side: 'b', player: 'b2', delta: 1 }, { t: 'counter', side: 'b', key: 'fouls', delta: 3 }, { t: 'possession', side: 'b' },
+  ]);
+  const m = boardRow(r, s, { a: 'Eagles', b: 'Falcons' }, { pa: roster('a'), pb: roster('b') });
+  const b = L.boardModel(m, T + 2000);
+  eq(b.kind, 'basketball', 'basketball board');
+  eq([b.clock.text, b.period, b.sides.a.score, b.sides.b.penalty, b.sides.a.penalty, b.sides.b.possession], ['53.0', '1', '3', true, false, true], 'tenths, fouls penalty and arrow');
+  eq(b.shot.text, '22', 'shot clock on the viewer side');
+  eq([b.sides.a.players[1].points, b.sides.b.players[2].fouls], [3, 1], 'player rows');
+  eq(L.boardModel(m, T + 40000).shot, { text: '0.0', urgent: true }, 'an expired shot clock reads zero');
+  const late = run(r, s, [{ t: 'clockSet', ms: 585000, at: T }, { t: 'shotReset', to: 24, at: T }]);
+  eq(L.boardModel(boardRow(r, late, { a: 'A', b: 'B' }), T).shot, null, 'shot clock blanks when the quarter has less time');
+  ok(L.boardNeedsFastTick(m, T + 2000), 'fast redraw in the last minute');
+  ok(!texts(L.boardPicture(b, L.resolveBoardStyle({}))).includes('PLAYER'), 'player tables are off by default');
+  ok(texts(L.boardPicture(b, L.resolveBoardStyle({ show: { players: true } }))).includes('PLAYER'), 'and can be switched on');
+  everySetting(m, T + 2000, 'basketball');
+  const to = run(r, s, [{ t: 'takeTimeout', side: 'a', at: T + 3000 }]);
+  const mt = boardRow(r, to, { a: 'Eagles', b: 'Falcons' }, { at: T + 3000, pa: roster('a'), pb: roster('b') });
+  eq(L.boardModel(mt, T + 4000).pause.text, '0:59', 'timeout clock');
+  everySetting(mt, T + 4000, 'basketball timeout');
+  let ot = s;
+  for (let i = 0; i < 4; i++) ot = run(r, ot, [{ t: 'endPeriod', at: T }, { t: 'nextPeriod' }]);
+  ot = run(r, { ...ot, scores: { a: 3, b: 3 } }, []);
+  eq(L.boardModel(boardRow(r, { ...s, period: 5, phase: 'overtime', byPeriod: Array(5).fill({ a: 1, b: 1 }) }, { a: 'A', b: 'B' }), T).period, 'O', 'overtime shows O');
+}
+{
+  const r = rules('badminton_21', { doubles: true });
+  let s = L.initSnapshot(r, { firstServer: 'a' });
+  s = run(r, s, [ptAt('a', T)]);
+  const pair = (x, y) => [{ id: '1', name: x, number: null }, { id: '2', name: y, number: null }];
+  const m = boardRow(r, s, { a: 'Ali / Hamza', b: 'Usman / Zain' }, { sport: 'badminton', pa: pair('Ali', 'Hamza'), pb: pair('Usman', 'Zain') });
+  const b = L.boardModel(m, T);
+  eq(b.kind, 'racket', 'racket board');
+  eq(b.sides.a.pair.map((p) => p.serving), [true, false], 'server marked in doubles');
+  ok(texts(L.boardPicture(b, L.resolveBoardStyle({}))).includes('● ALI'), 'server shown by name');
+  const swapped = L.boardModel(boardRow(r, run(r, s, [{ t: 'swapPlayers', side: 'a' }]), { a: 'x', b: 'y' }, { pa: pair('Ali', 'Hamza'), pb: pair('Usman', 'Zain') }), T);
+  eq(swapped.sides.a.pair.map((p) => p.serving), [false, true], 'follows the player order');
+  everySetting(m, T, 'badminton');
+  const tt = rules('table_tennis_11', { bestOf: 7 });
+  let g = L.initSnapshot(tt);
+  for (let i = 0; i < 6; i++) g = run(tt, g, [...pts(i % 2 ? 'b' : 'a', 11), { t: 'nextGame' }]);
+  g = run(tt, g, [{ t: 'takeTimeout', side: 'a', at: T }, ...pts('a', 10)]);
+  const mg = boardRow(tt, g, { a: 'Muhammad Abdullah Siddiqui', b: 'Li Wei' }, { sport: 'table_tennis' });
+  const bm = L.boardModel(mg, T);
+  ok(/MATCH POINT/.test(bm.banner), 'match point banner');
+  ok(texts(L.boardPicture(bm, L.resolveBoardStyle({}))).includes('T'), 'used timeout marked');
+  everySetting(mg, T, 'table tennis best of 7');
+  const done = run(tt, g, pts('a', 1));
+  const fin = L.boardModel(boardRow(tt, done, { a: 'A', b: 'B' }), T);
+  eq([fin.state, fin.sides.a.winner], ['final', true], 'final board');
+  everySetting(boardRow(tt, done, { a: 'A', b: 'B' }), T, 'table tennis final');
+}
+{
+  const f = rules('football_11');
+  eq(L.boardKind(boardRow(f, L.initSnapshot(f), { a: 'A', b: 'B' })), null, 'other sports keep the general tile');
+  const r = rules('volleyball_25');
+  const noRules = { ...boardRow(r, L.initSnapshot(r), { a: 'A', b: 'B' }), rules: undefined };
+  eq(L.boardModel(noRules, T), null, 'a server without migration 147 falls back');
+  const oldSnap = L.initSnapshot({ ...r, clock: undefined, timeoutsPerSet: undefined });
+  ok(L.boardModel(boardRow({ ...r, clock: undefined }, oldSnap, { a: 'A', b: 'B' }), T).clock === null, 'older matches simply have no clock');
+}
+
+// ── Organiser editing and preview ────────────────────────────────────────────
+{
+  let s = L.changeBoard({}, null, { name_scale: 120, show: { serve: false } });
+  s = L.changeBoard(s, null, { show: { sets: false }, colors: { a: 'blue' } });
+  s = L.changeBoard(s, null, { colors: { b: 'teal' } });
+  eq([s.name_scale, s.show, s.colors], [120, { serve: false, sets: false }, { a: 'blue', b: 'teal' }], 'changes merge');
+  s = L.changeBoard(s, 'm1', { theme: 'light' });
+  eq([s.theme, s.modules.m1], [undefined, { theme: 'light' }], 'a sport change leaves the tournament look alone');
+  eq(L.resetBoard(s, 'm1').modules, undefined, 'reset one sport');
+  eq(L.resetBoard(s, null), { modules: { m1: { theme: 'light' } } }, 'reset the tournament look keeps sport overrides');
+  eq(L.boardSportOf('other', 'beach_volleyball'), 'volleyball', 'beach volleyball uses the volleyball board');
+  eq(L.boardSportOf('football'), null, 'no board for other sports');
+  eq([L.partShown(L.resolveBoardStyle({}), 'players', 'basketball'), L.partShown(L.resolveBoardStyle({}), 'players', 'badminton')], [false, true], 'player lists default');
+  for (const sport of Object.keys(L.PARTS_BY_SPORT)) {
+    const sample = L.sampleBoardMatch(sport, T);
+    const model = L.boardModel(sample.match, sample.now);
+    eq(model.kind, sport === 'table_tennis' || sport === 'badminton' ? 'racket' : sport, `preview board for ${sport}`);
+    ok(model.state === 'live', `${sport} preview is mid-match`);
+    everySetting(sample.match, sample.now, `preview ${sport}`);
+    // every part the organiser can switch off really changes the picture
+    for (const [part] of L.PARTS_BY_SPORT[sport]) {
+      const on = L.boardPicture(model, L.resolveBoardStyle({ show: { [part]: true } }));
+      const off = L.boardPicture(model, L.resolveBoardStyle({ show: { [part]: false } }));
+      const paused = part === 'countdown';
+      if (!paused) ok(JSON.stringify(on.shapes) !== JSON.stringify(off.shapes), `${sport}: switching ${part} off changes the board`);
+    }
+  }
+}
+
+// ── Review fixes ─────────────────────────────────────────────────────────────
+{
+  eq(L.expectedBestOf('volleyball'), 5, 'volleyball always compares with the rounds');
+  eq(L.expectedBestOf('volleyball', null, { preset: 'volleyball_25_bo3' }), 3, 'with the organiser’s format');
+  eq(L.expectedBestOf('badminton'), null, 'no warning for a default nobody chose');
+  eq(L.expectedBestOf('table_tennis', null, { preset: 'table_tennis_11', bestOf: 3 }), 3, 'a saved best-of is compared');
+  eq(L.expectedBestOf('basketball'), null, 'not a set sport');
+  const row = (family) => ({ state: 'live', family, updated_at: new Date(T).toISOString(), summary: { clock: { running: true } } });
+  eq([L.isStale(row('sets'), T + 100000), L.isStale(row('timed'), T + 100000), L.isStale(row('sets'), T + 30000)], [true, false, false], 'silent set-sport scorer is still noticed');
+}
+
+// ── Rules audit (PLAN-rules-audit.md) ────────────────────────────────────────
+{
+  // F1: BWF 3 × 15 from 4 Jan 2027
+  const before = Date.UTC(2027, 0, 3, 23, 59);
+  const after = Date.UTC(2027, 0, 4);
+  eq(L.defaultPresetId('badminton', null, before), 'badminton_21', 'badminton defaults to 21 before the BWF switch');
+  eq(L.defaultPresetId('badminton', null, after), 'badminton_15', 'badminton defaults to 15 from 4 Jan 2027');
+  eq(L.resolveRules({ sport: 'badminton', now: after }).pointsToWin, 15, 'resolveRules follows the date');
+  eq(L.resolveRules({ sport: 'badminton', now: after, liveRules: { preset: 'badminton_21' } }).pointsToWin, 21, 'a saved choice wins');
+  const b15 = rules('badminton_15');
+  eq(run(b15, L.initSnapshot(b15), [...scoreTo(14, 14), ...pts('a', 1)]).state, 'live', 'BWF 2027: 15-14 is not a win');
+  eq(run(b15, L.initSnapshot(b15), [...scoreTo(14, 14), ...pts('a', 2)]).state, 'break', 'BWF 2027: 16-14 wins');
+  eq(run(b15, L.initSnapshot(b15), [...scoreTo(20, 20), ...pts('b', 1)]).state, 'break', 'BWF 2027: 21st point wins at 20-all');
+  eq(L.setsNotices(run(b15, L.initSnapshot(b15), pts('a', 8)), b15).interval, true, 'BWF 2027: interval at 8');
+
+  // F2: volleyball next set — the side that did not serve first in the previous set
+  const v = rules('volleyball_25');
+  let s = L.initSnapshot(v, { firstServer: 'a' });
+  s = run(v, s, pts('b', 25)); // B wins set 1; A served first
+  eq(L.upcomingServer(s, v), 'b', 'volleyball set 2: B serves first (A served first in set 1)');
+  s = run(v, s, pts('a', 25)); // A wins set 2
+  eq(L.upcomingServer(s, v), 'a', 'volleyball set 3: A serves first again');
+  ok(!L.setsNotices(s, v).toss, 'no toss before set 3 of 5');
+  s = run(v, s, [...pts('a', 25), ...pts('b', 24), { t: 'point', side: 'b', at: T }]); // 2-2, break timed
+  eq(L.setsNotices(s, v).toss, true, 'toss reminder before the deciding set');
+  // F3: the referee records the toss winner during the break; the interval countdown keeps running
+  s = L.reduce(s, { t: 'setServer', side: 'a' }, v);
+  eq([s.state, s.gameIndex, s.server, s.firstServer, s.cur], ['live', 4, 'a', 'a', { a: 0, b: 0 }], 'setServer in the break starts the deciding set');
+  ok(s.pause && s.pause.kind === 'interval', 'the 3-minute interval keeps counting');
+  eq(L.setsNotices(s, v).toss, true, 'toss reminder stays until the first rally');
+  s = L.reduce(s, { t: 'point', side: 'b', at: T }, v);
+  eq([s.server, s.pause ?? null, L.setsNotices(s, v).toss], ['b', null, false], 'first rally clears the countdown and reminder');
+  // badminton keeps "winner serves first"
+  const bd = rules('badminton_21');
+  const g1 = run(bd, L.initSnapshot(bd, { firstServer: 'a' }), pts('b', 21));
+  eq(L.upcomingServer(g1, bd), 'b', 'badminton: game winner serves first');
+  // setServer at 0–0 also moves the game's first server (so the next set alternates from the real one)
+  let v2 = L.reduce(L.initSnapshot(v, { firstServer: 'a' }), { t: 'setServer', side: 'b' }, v);
+  v2 = run(v, v2, pts('a', 25));
+  eq(L.upcomingServer(v2, v), 'a', 'corrected first server carries into the next set');
+  ok(L.canChooseServer(L.initSnapshot(v), v) && !L.canChooseServer(run(v, L.initSnapshot(v), pts('a', 1)), v), 'serve choice only before the first rally');
+
+  // F4: intervals between sets
+  eq([L.PRESETS.volleyball_25.breakSeconds, L.PRESETS.beach_volleyball_21.breakSeconds], [180, 60], 'volleyball break lengths');
+  const br = run(v, L.initSnapshot(v), pts('a', 25));
+  ok(!br.pause, 'no countdown when the point carries no time');
+  const br2 = run(v, L.initSnapshot(v), pts('a', 24).concat([{ t: 'point', side: 'a', at: T }]));
+  eq(br2.pause && [br2.pause.kind, br2.pause.seconds], ['interval', 180], '3-minute countdown after a set');
+
+  // F5: table-tennis doubles, game 2 — the receiver follows the serving pair's choice (ITTF 2.13.4)
+  const tt = rules('table_tennis_11', { doubles: true });
+  const who = (st) => {
+    const c = L.serviceCall(st, tt);
+    const o = c.side === 'a' ? 'b' : 'a';
+    return `${c.side}${L.memberIndex(st, c.side, c.server) + 1}>${o}${L.memberIndex(st, o, c.receiver) + 1}`;
+  };
+  let t = run(tt, L.initSnapshot(tt), pts('a', 11));
+  t = L.reduce(t, { t: 'nextGame' }, tt);
+  eq(who(t), 'b1>a1', 'game 2 default: b1 serves to a1 (a1 served to b1 in game 1)');
+  t = L.reduce(t, { t: 'swapPlayers', side: 'b' }, tt);
+  eq(who(t), 'b2>a2', 'game 2: b2 serves first → a2 receives (a2 served to b2 in game 1)');
+  let t1 = L.reduce(L.initSnapshot(tt), { t: 'swapPlayers', side: 'b' }, tt);
+  eq(who(t1), 'a1>b2', 'game 1: the receiving pair still chooses freely');
+  let tb = run(tt, L.initSnapshot(tt), pts('a', 11));
+  tb = L.reduce(tb, { t: 'swapPlayers', side: 'b' }, tt);
+  eq(tb.firstPlayer, { a: 1, b: 1 }, 'a swap during the break already follows game 2 rules');
+
+  // F6: beach volleyball changes ends every 7 (every 5 in the deciding set)
+  const bv = rules('beach_volleyball_21');
+  const ends = (snap) => L.setsNotices(snap, bv).changeEnds;
+  eq([ends(run(bv, L.initSnapshot(bv), scoreTo(4, 3))), ends(run(bv, L.initSnapshot(bv), scoreTo(7, 7))), ends(run(bv, L.initSnapshot(bv), scoreTo(4, 4)))], [true, true, false], 'beach: every 7 combined points');
+  let d = run(bv, L.initSnapshot(bv), [...pts('a', 21), ...pts('b', 21)]);
+  d = run(bv, d, scoreTo(3, 2));
+  eq([d.gameIndex, ends(d)], [2, true], 'beach deciding set: change at 5 combined points');
+  // rules saved by an older build (changeEndsAt 7, no new keys) pick up the new keys
+  const old = L.resolveRules({ sport: 'other', sportKey: 'beach_volleyball', liveRules: { preset: 'beach_volleyball_21', changeEndsAt: 7, pointsToWin: 21 } });
+  eq([old.changeEndsEvery, old.nextSetServe], [7, 'alternate'], 'older saved beach rules get the new keys');
+  // indoor volleyball still once, at 8, in the deciding set
+  const iv = run(v, L.initSnapshot(v), [...pts('a', 25), ...pts('b', 25), ...pts('a', 25), ...pts('b', 25), ...scoreTo(8, 0)]);
+  eq(L.setsNotices(iv, v).changeEnds, true, 'indoor: change at 8 in the deciding set');
 }
 
 console.log(`engine tests: ${passed} checks passed`);

@@ -27,11 +27,14 @@ import { alert } from '@/lib/alert';
 import { haptics } from '@/lib/haptics';
 import {
   describeRules,
+  expectedBestOf,
   initSnapshot,
   newTimeline,
   resolveRules,
   summarize,
   toResult,
+  type LivePlayer,
+  type LiveRosters,
   type LiveRules,
   type Names,
   type Side,
@@ -41,29 +44,32 @@ import { getLiveDeviceId, liveOutbox, startLiveOutbox } from '@/lib/liveOutbox';
 import { friendlyTournamentError } from '@/lib/tournamentErrors';
 import { bestOfLabel, matchTitle } from '@/lib/tournamentFormat';
 import { tournamentRoutes } from '@/lib/tournamentRoutes';
-import { fetchModuleDetail, fetchModuleMatches } from '@/services/tournaments';
+import { fetchModuleDetail, fetchModuleEntries, fetchModuleMatches } from '@/services/tournaments';
 import { abandonLive, fetchLiveMatch, startLive } from '@/services/tournamentsLive';
 import { fetchProfile } from '@/services/profiles';
-import type { LiveMatchDetail, ModuleDetail, TournamentMatch } from '@/types';
+import type { LiveMatchDetail, ModuleDetail, TournamentEntry, TournamentMatch } from '@/types';
 
 // ─── Loading the match + module once (no realtime: nothing here changes while scoring) ──────────────────────────
 
 function useScoreContext(moduleId: string | undefined, matchId: string | undefined) {
-  const [state, setState] = useState<{ loading: boolean; error: string | null; detail: ModuleDetail | null; matches: TournamentMatch[] }>({
-    loading: true,
-    error: null,
-    detail: null,
-    matches: [],
-  });
+  const [state, setState] = useState<{
+    loading: boolean;
+    error: string | null;
+    detail: ModuleDetail | null;
+    matches: TournamentMatch[];
+    entries: TournamentEntry[];
+  }>({ loading: true, error: null, detail: null, matches: [], entries: [] });
   useEffect(() => {
     if (!moduleId) return;
     let alive = true;
     (async () => {
       try {
         const [detail, matches] = await Promise.all([fetchModuleDetail(moduleId), fetchModuleMatches(moduleId)]);
-        if (alive) setState({ loading: false, error: null, detail, matches });
+        // Team rosters name the players on the scoring screen; scoring still works without them.
+        const entries = detail.module.participant_type === 'team' ? await fetchModuleEntries(moduleId).catch(() => []) : [];
+        if (alive) setState({ loading: false, error: null, detail, matches, entries });
       } catch (e) {
-        if (alive) setState({ loading: false, error: friendlyTournamentError(e), detail: null, matches: [] });
+        if (alive) setState({ loading: false, error: friendlyTournamentError(e), detail: null, matches: [], entries: [] });
       }
     })();
     return () => {
@@ -74,6 +80,9 @@ function useScoreContext(moduleId: string | undefined, matchId: string | undefin
   const courts = useMemo(() => Array.from(new Set(state.matches.map((m) => m.court).filter((c): c is string => !!c))), [state.matches]);
   return { ...state, match, courts };
 }
+
+const rosterOf = (entries: TournamentEntry[], entryId: string | undefined): LivePlayer[] =>
+  entries.find((e) => e.id === entryId)?.members.map((m) => ({ id: m.id, name: m.name, number: m.squad_number, captain: m.is_captain })) ?? [];
 
 const isDoublesModule = (m: ModuleDetail['module'] | null) => m?.participant_type === 'team' && m.roster_max === 2;
 
@@ -132,6 +141,12 @@ function LiveRoute() {
   );
 
   const names: Names = { a: match?.entry_a?.name ?? 'Side A', b: match?.entry_b?.name ?? 'Side B' };
+  const rosters: LiveRosters = useMemo(
+    () => ({ a: rosterOf(ctx.entries, match?.entry_a?.id), b: rosterOf(ctx.entries, match?.entry_b?.id) }),
+    [ctx.entries, match],
+  );
+  // The "best of" the sport's own rules ask for; the round's value wins, so the start sheet warns when they differ.
+  const sportBestOf = mod ? expectedBestOf(mod.sport, mod.sport_key, mod.live_rules) : null;
 
   const openSlot = useCallback(
     async (rules: LiveRules, row: { seq: number; snapshot: Timeline['present']; summary: ReturnType<typeof summarize> }) => {
@@ -234,6 +249,7 @@ function LiveRoute() {
           match={match}
           rules={boot.rules}
           names={names}
+          rosters={rosters}
           initial={boot.timeline}
           onLeave={goBack}
         />
@@ -273,6 +289,7 @@ function LiveRoute() {
           module={mod}
           courts={ctx.courts}
           resolve={resolve}
+          sportBestOf={sportBestOf}
           lockRules={isScorer}
           busy={busy}
           error={startError}
@@ -358,6 +375,7 @@ function Scoring({
   match,
   rules,
   names,
+  rosters,
   initial,
   onLeave,
 }: {
@@ -367,6 +385,7 @@ function Scoring({
   match: TournamentMatch;
   rules: LiveRules;
   names: Names;
+  rosters: LiveRosters;
   initial: Timeline;
   onLeave: () => void;
 }) {
@@ -480,6 +499,7 @@ function Scoring({
   };
 
   const panelProps = { scorer, names, swapped, disabled: readOnly || locked };
+  const rosterProps = { ...panelProps, rosters };
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background, paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}>
@@ -509,8 +529,8 @@ function Scoring({
 
       {/* panel */}
       <View style={styles.flex}>
-        {(rules.family === 'sets' || rules.family === 'tennis') && <RallyPanel {...panelProps} rules={rules} />}
-        {rules.family === 'timed' && <TimedPanel {...panelProps} rules={rules} />}
+        {(rules.family === 'sets' || rules.family === 'tennis') && <RallyPanel {...rosterProps} rules={rules} />}
+        {rules.family === 'timed' && <TimedPanel {...rosterProps} rules={rules} />}
         {rules.family === 'cricket' && <CricketPanel scorer={scorer} rules={rules} names={names} disabled={readOnly || locked} />}
         {rules.family === 'simple' && <SimplePanel {...panelProps} rules={rules} />}
 
@@ -596,6 +616,12 @@ function Scoring({
             <ThemedText>• Doubles: player 1 of each pair is the one who serves or receives first for that pair.</ThemedText>
           )}
           <ThemedText>• No signal? Keep scoring: everything is saved on this phone and sent when you’re back online.</ThemedText>
+          {(rules.family === 'sets' || rules.family === 'timed') && (
+            <ThemedText>• Tap Timeout to start its countdown; hold it to take a timeout back.</ThemedText>
+          )}
+          {rules.family === 'timed' && rules.shotClock != null && (
+            <ThemedText>• The shot clock runs and stops with the game clock. Use the Reset buttons after a change of possession.</ThemedText>
+          )}
           {Platform.OS === 'web' && <ThemedText>• Keyboard: A / L point (Shift = −1), Z undo, Y redo, Space start/stop the clock.</ThemedText>}
         </SheetScrollView>
       </BottomSheet>

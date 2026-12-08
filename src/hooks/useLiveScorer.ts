@@ -59,12 +59,17 @@ export function useLiveScorer(matchId: string, rules: LiveRules, names: Names, i
     [matchId, rules],
   );
 
-  const act = useCallback((action: LiveAction) => commit(applyAction(ref.current, action, rules, namesRef.current)), [commit, rules]);
+  // Every action carries the moment it happened: timeouts, intervals and timers are measured from it.
+  const act = useCallback(
+    (action: LiveAction) => commit(applyAction(ref.current, { at: Date.now(), ...action } as LiveAction, rules, namesRef.current)),
+    [commit, rules],
+  );
   const undo = useCallback(() => commit(undoTimeline(ref.current, Date.now())), [commit]);
   const redo = useCallback(() => commit(redoTimeline(ref.current, Date.now())), [commit]);
 
   const snap = timeline.present;
-  const running = (snap.family === 'timed' || snap.family === 'simple') && snap.clock.running;
+  const running =
+    snap.family === 'timed' || snap.family === 'simple' ? snap.clock.running : snap.family === 'sets' && !!snap.setClock?.running;
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => commit(applyAction(ref.current, { t: 'clockSync', at: Date.now() }, rules)), CLOCK_RESYNC_MS);

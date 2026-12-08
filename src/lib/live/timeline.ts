@@ -1,6 +1,8 @@
+import { pauseRemaining } from './clock';
 import { reduce } from './engine';
 import { sideName } from './format';
-import type { LiveAction, LiveRules, LiveSnapshot, Names } from './types';
+import { gameWord } from './presets';
+import type { LiveAction, LiveRules, LiveSnapshot, Names, Pause } from './types';
 
 /** Undo / redo history for one match. Pure — the screen keeps it in state, the outbox persists it. */
 export interface TimelineEntry {
@@ -21,9 +23,10 @@ export const MAX_HISTORY = 2000;
 
 export const newTimeline = (snap: LiveSnapshot): Timeline => ({ present: snap, past: [], future: [], lastLabel: null });
 
-/** Clock moves are not scoring steps: they update the present without an undo entry. */
+/** Clock moves (and other table-side housekeeping) are not scoring steps: no undo entry. */
 const isClockAction = (a: LiveAction): boolean =>
-  a.t === 'clockStart' || a.t === 'clockStop' || a.t === 'clockSync' || a.t === 'clockSet';
+  a.t === 'clockStart' || a.t === 'clockStop' || a.t === 'clockSync' || a.t === 'clockSet' ||
+  a.t === 'endPause' || a.t === 'shotReset' || a.t === 'swapPlayers';
 
 export function actionLabel(action: LiveAction, rules: LiveRules, names?: Names): string {
   const n = (s: 'a' | 'b') => sideName(s, names);
@@ -35,8 +38,9 @@ export function actionLabel(action: LiveAction, rules: LiveRules, names?: Names)
     case 'score':
       return `${action.value >= 0 ? '+' : '−'}${Math.abs(action.value)} ${n(action.side)}`;
     case 'nextGame':
+      return `Start next ${rules.family === 'sets' ? gameWord(rules).toLowerCase() : 'game'}`;
     case 'nextSet':
-      return 'Start next game';
+      return 'Start next set';
     case 'nextPeriod':
       return 'Start next period';
     case 'endPeriod':
@@ -53,6 +57,12 @@ export function actionLabel(action: LiveAction, rules: LiveRules, names?: Names)
       return `Serve ${n(action.side)}`;
     case 'timeout':
       return `Timeout ${action.delta >= 0 ? '+' : '−'}1 ${n(action.side)}`;
+    case 'takeTimeout':
+      return `Timeout ${n(action.side)}`;
+    case 'possession':
+      return action.side ? `Possession ${n(action.side)}` : 'Possession off';
+    case 'playerFoul':
+      return `Player foul ${action.delta >= 0 ? '+' : '−'}1 ${n(action.side)}`;
     case 'ball':
       return action.kind === 'normal' ? `${action.runs} run${action.runs === 1 ? '' : 's'}` : `${action.kind} ${action.runs}`;
     case 'wicket':
@@ -78,12 +88,38 @@ export function applyAction(tl: Timeline, action: LiveAction, rules: LiveRules, 
   return { present: next, past, future: [], lastLabel: label };
 }
 
+/** A countdown is a real-world event: an undo only brings it back while it is still running. */
+function livePause(p: Pause | null | undefined, at: number): Pause | null {
+  return p && pauseRemaining(p, at) > 0 ? p : null;
+}
+
 /** An undone snapshot must not rewind a running clock: keep the live clock when the period is unchanged. */
 function keepClock(restored: LiveSnapshot, current: LiveSnapshot, at: number): LiveSnapshot {
   if (restored.family === 'simple' && current.family === 'simple') return { ...restored, clock: current.clock };
   if (restored.family === 'timed' && current.family === 'timed') {
-    if (restored.period === current.period) return { ...restored, clock: current.clock };
-    return { ...restored, clock: { running: false, elapsedMs: restored.clock.elapsedMs, ref: at } };
+    const pause = restored.pause || current.pause ? { pause: current.clock.running ? null : livePause(restored.pause, at) } : {};
+    if (restored.period === current.period) {
+      // Redoing a step that ended play (end period, winning basket) keeps the clock as it was then.
+      if (restored.state !== 'live') return { ...restored, ...pause };
+      return { ...restored, clock: current.clock, ...(current.shot ? { shot: current.shot } : {}), ...pause };
+    }
+    return {
+      ...restored,
+      clock: { running: false, elapsedMs: restored.clock.elapsedMs, ref: at },
+      ...(restored.shot ? { shot: { ...restored.shot, running: false, ref: at } } : {}),
+      ...pause,
+    };
+  }
+  if (restored.family === 'sets' && current.family === 'sets') {
+    const sameGame = restored.gameIndex === current.gameIndex;
+    // Within the same game the timer carries on; across the end of a game, take the timer recorded there.
+    const timer = sameGame && restored.state === 'live' && current.state === 'live' && current.setClock?.running ? current.setClock : restored.setClock;
+    return {
+      ...restored,
+      ...(timer ? { setClock: timer } : {}),
+      ...(sameGame && current.firstPlayer ? { firstPlayer: current.firstPlayer } : {}),
+      ...(restored.pause || current.pause ? { pause: livePause(restored.pause, at) } : {}),
+    };
   }
   return restored;
 }

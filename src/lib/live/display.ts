@@ -1,3 +1,5 @@
+import type { BoardSettings } from './scoreboard/style';
+
 /** Projector display settings (tournaments.live_display) — defaults mirror the server's _live_display_defaults(). */
 export interface LiveDisplaySettings {
   show_school: boolean;
@@ -12,6 +14,7 @@ export interface LiveDisplaySettings {
   layout: 'auto' | 'row' | 'grid';
   max_per_page: number;
   final_hold_seconds: number;
+  board?: BoardSettings;
 }
 
 export const DEFAULT_LIVE_DISPLAY: LiveDisplaySettings = {

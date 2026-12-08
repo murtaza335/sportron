@@ -1,4 +1,5 @@
 import {
+  boardKind,
   formatClock,
   isStale,
   viewerElapsed,
@@ -8,6 +9,7 @@ import {
   type Side,
 } from '@live-engine';
 import { memo, type CSSProperties } from 'react';
+import { ProBoard } from './Board';
 import { useNow, useSize } from './hooks';
 
 export interface TileProps {
@@ -18,6 +20,8 @@ export interface TileProps {
   offset: number;
   /** A finished match is still inside the "keep FINAL" window. */
   showFinal: boolean;
+  /** Professional scoreboards are switched on for this board. */
+  pro: boolean;
 }
 
 const fmtTime = (iso: string | null): string => {
@@ -64,7 +68,7 @@ function SideBlock({ m, side, big, name, winner, dim }: { m: LiveMatch; side: Si
   );
 }
 
-function TileView({ tile, next, display, offset, showFinal }: TileProps) {
+function TileView({ tile, next, display, offset, showFinal, pro }: TileProps) {
   const [ref, size] = useSize<HTMLDivElement>();
   const now = useNow();
   const m = tile.matches[0] as LiveMatch | undefined;
@@ -96,11 +100,20 @@ function TileView({ tile, next, display, offset, showFinal }: TileProps) {
 
   const s = m.summary;
   const serverNow = now + offset;
-  const clock = s.clock && live ? formatClock(viewerElapsed(s.clock, serverNow, m.updated_at ? Date.parse(m.updated_at) : serverNow), s.clock.dir, s.clock.limit_ms) : null;
+  const clock = s.clock && live ? formatClock(viewerElapsed(s.clock, serverNow, m.updated_at ? Date.parse(m.updated_at) : serverNow), s.clock.dir, s.clock.limit_ms, s.clock.tenths) : null;
   const stale = live && isStale(m, serverNow);
   const liveCount = tile.matches.filter((x) => x.state === 'live' || x.state === 'break').length;
   const w = final ? winnerOf(m) : null;
   const ctx = [m.module_name, m.round_name ?? m.code].filter(Boolean).join(' · ');
+
+  if (pro && boardKind(m)) {
+    const notes = [stale ? 'Waiting for scorer' : null, liveCount > 1 ? `${liveCount} matches on this court` : null].filter(Boolean);
+    return (
+      <div className={`tile pro ${final ? 'final' : 'live'}`} ref={ref}>
+        <ProBoard match={display.show_court ? m : { ...m, court: null }} display={display} offset={offset} note={notes.join(' · ') || null} />
+      </div>
+    );
+  }
 
   return (
     <div className={`tile ${final ? 'final' : 'live'} ${wide ? 'wide' : 'tall'}`} ref={ref} style={style}>
@@ -136,5 +149,6 @@ export const Tile = memo(
     a.next === b.next &&
     a.display === b.display &&
     a.offset === b.offset &&
-    a.showFinal === b.showFinal,
+    a.showFinal === b.showFinal &&
+    a.pro === b.pro,
 );

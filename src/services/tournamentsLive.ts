@@ -128,6 +128,17 @@ export async function setLiveDisplay(tournamentId: string, patch: Partial<LiveDi
   return rpc<LiveDisplay>('set_tournament_live_display', { p_tournament: tournamentId, p_patch: patch });
 }
 
+/** Scoreboard short names of a sport's entries, by entry id (migration 147). */
+export async function fetchShortNames(moduleId: string): Promise<Record<string, string>> {
+  const rows = (await rpc<{ entry_id: string; short_name: string }[] | null>('get_module_short_names', { p_module: moduleId })) ?? [];
+  return Object.fromEntries(rows.map((r) => [r.entry_id, r.short_name]));
+}
+
+/** Empty = back to the automatic short name. Returns what was saved. */
+export async function setShortName(entryId: string, shortName: string): Promise<string | null> {
+  return rpc<string | null>('set_entry_short_name', { p_entry: entryId, p_short: shortName });
+}
+
 /** Save the module's scoring rules (the full resolved rules object incl. `family` + `preset`); null clears them (sport default). */
 export async function setModuleLiveRules(moduleId: string, rules: LiveRules | null): Promise<void> {
   await rpc<unknown>('set_module_live_rules', { p_module: moduleId, p_rules: rules });

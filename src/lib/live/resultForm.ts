@@ -1,4 +1,5 @@
 import { gameWinner } from './families/sets';
+import { gameWord } from './presets';
 import type { LiveRules, Names, Pair, Side } from './types';
 
 /**
@@ -134,8 +135,8 @@ export function evaluateForm(form: ResultForm, rules: LiveRules, opts: { names: 
   if (rules.family === 'sets' || rules.family === 'tennis') {
     const played = form.rows.filter(nonEmpty);
     detail = played.length ? played : null;
-    if (played.length === 0) errors.push(rules.family === 'sets' ? 'Add at least one game score.' : 'Add at least one set score.');
-    const unit = rules.family === 'sets' ? 'game' : 'set';
+    const unit = rules.family === 'sets' ? gameWord(rules).toLowerCase() : 'set';
+    if (played.length === 0) errors.push(`Add at least one ${unit} score.`);
     let wonA = 0;
     let wonB = 0;
     const need = Math.ceil(rules.bestOf / 2);

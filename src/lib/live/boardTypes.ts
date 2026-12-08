@@ -1,3 +1,4 @@
+import type { BoardSettings } from './scoreboard/style';
 import type { Family, LiveRules, LiveSnapshot, Summary } from './types';
 
 // Live match scoring (migration 133, docs/live-match/PLAN.md). Shapes of the jsonb documents the live RPCs return.
@@ -10,9 +11,27 @@ export interface LiveSideField {
   value: string;
 }
 
+/** A team member as shown on scoreboards (public name and shirt number only). */
+export interface LivePlayer {
+  id: string;
+  name: string;
+  number: number | null;
+  captain?: boolean;
+}
+
+/** Both sides' team members. */
+export interface LiveRosters {
+  a: LivePlayer[];
+  b: LivePlayer[];
+}
+
 export interface LiveSide {
   id: string;
   name: string;
+  /** Organiser's short name for scoreboards (migration 147). */
+  short?: string | null;
+  /** Team members — sent only for sports whose scoreboard shows them. */
+  players?: LivePlayer[];
   /** App reads only; the projector never gets it. */
   profile_id?: string | null;
   /** Extra public fields (School, …). On the projector only what the organiser switched on. */
@@ -40,6 +59,8 @@ export interface LiveMatch {
   a: LiveSide | null;
   b: LiveSide | null;
   // live part
+  /** The rules the match is scored with (board reads since migration 147; always on the single-match read). */
+  rules?: LiveRules;
   state?: LiveRowState;
   family?: Family;
   summary?: Summary;
@@ -66,6 +87,8 @@ export interface LiveDisplay {
   layout: LiveLayout;
   max_per_page: number;
   final_hold_seconds: number;
+  /** Scoreboard look (migration 147): sizes, theme, colours, visible parts. */
+  board?: BoardSettings;
 }
 
 export interface LiveBoard {
@@ -76,6 +99,8 @@ export interface LiveBoard {
   display?: LiveDisplay;
   /** The organization requires the Sportron promo (migration 145). */
   brand?: { locked: boolean };
+  /** Professional scoreboards are switched on (feature flag `pro_scoreboards`, migration 147). */
+  pro_boards?: boolean;
   app_link?: string;
   live: LiveMatch[];
   recent: LiveMatch[];
@@ -103,6 +128,8 @@ export interface LiveMatchDetail extends LiveMatch {
   rules: LiveRules;
   scorer_id: string | null;
   server_now: string;
+  /** The organiser's scoreboard look (migration 147). */
+  board_style?: BoardSettings | null;
 }
 
 /** The raw `tournament_live_scores` row (returned by live_start_match). */

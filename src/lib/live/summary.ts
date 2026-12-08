@@ -1,8 +1,9 @@
-import { clockElapsed } from './clock';
+import { clockElapsed, pauseRemaining } from './clock';
 import { inningsOvers, inningsScore, runsNeeded, ballsLeft } from './families/cricket';
 import { isGamePoint, isMatchPoint, setsNotices } from './families/sets';
-import { inBonus, periodLimitMs, periodName, shootoutScore } from './families/timed';
+import { inBonus, periodLimitMs, periodName, shootoutScore, shotRemaining, shotVisible } from './families/timed';
 import { sideName, sideOutCall, tennisIsDeuce, tennisPoint } from './format';
+import { gameWord } from './presets';
 import type {
   ClockState,
   CricketRules,
@@ -10,6 +11,8 @@ import type {
   LiveRules,
   LiveSnapshot,
   Names,
+  Pause,
+  SummaryPause,
   SetsRules,
   SetsSnapshot,
   SimpleRules,
@@ -35,17 +38,25 @@ function clockSummary(clock: ClockState, mode: 'up' | 'down' | 'none', limitMs: 
   return { running: clock.running, elapsed_ms: clockElapsed(clock, at ?? clock.ref), dir: mode, limit_ms: limitMs };
 }
 
-function summarizeSets(s: SetsSnapshot, rules: SetsRules, names?: Names): Summary {
+/** `{ pause }` while a countdown still has time left, otherwise nothing. */
+function pauseSummary(p: Pause | null | undefined, at?: number): { pause?: SummaryPause } {
+  if (!p) return {};
+  const remaining = pauseRemaining(p, at ?? p.startedAt);
+  return remaining > 0 ? { pause: { kind: p.kind, side: p.side, remaining_ms: remaining } } : {};
+}
+
+function summarizeSets(s: SetsSnapshot, rules: SetsRules, names?: Names, at?: number): Summary {
   const decided = s.state === 'decided';
   const parts: string[] = [];
   if (decided) {
     parts.push('Final');
   } else {
-    parts.push(`Game ${s.state === 'break' ? s.gameIndex + 2 : s.gameIndex + 1}`);
+    const word = gameWord(rules);
+    parts.push(`${word} ${s.state === 'break' ? s.gameIndex + 2 : s.gameIndex + 1}`);
     if (s.state === 'live') {
       for (const side of ['a', 'b'] as const) {
         if (isMatchPoint(s, rules, side)) parts.push(`Match point ${sideName(side, names)}`);
-        else if (isGamePoint(s, rules, side)) parts.push(`Game point ${sideName(side, names)}`);
+        else if (isGamePoint(s, rules, side)) parts.push(`${word} point ${sideName(side, names)}`);
       }
     }
     const n = setsNotices(s, rules);
@@ -66,8 +77,9 @@ function summarizeSets(s: SetsSnapshot, rules: SetsRules, names?: Names): Summar
     b_sub: s.games.map((g) => String(g.b)),
     line: parts.join(' · '),
     server: s.state === 'live' && rules.serve !== 'none' ? s.server : null,
-    clock: null,
-    state_label: decided ? FINAL : s.state === 'break' ? 'Game break' : 'LIVE',
+    clock: !decided && rules.clock && s.setClock ? clockSummary(s.setClock, 'up', null, at) : null,
+    ...(decided ? {} : pauseSummary(s.pause, at)),
+    state_label: decided ? FINAL : s.state === 'break' ? `${gameWord(rules)} break` : 'LIVE',
   };
 }
 
@@ -115,6 +127,11 @@ function timedStateLabel(s: TimedSnapshot, rules: TimedRules): string {
   return s.phase === 'overtime' ? 'Overtime' : 'LIVE';
 }
 
+function timedClockSummary(s: TimedSnapshot, rules: TimedRules, at?: number): SummaryClock | null {
+  const c = clockSummary(s.clock, rules.clock, periodLimitMs(rules, s.period), at);
+  return c && rules.tenths ? { ...c, tenths: true } : c;
+}
+
 function summarizeTimed(s: TimedSnapshot, rules: TimedRules, opts: SummaryOptions): Summary {
   const so = s.shootout;
   const decided = s.state === 'decided';
@@ -145,7 +162,11 @@ function summarizeTimed(s: TimedSnapshot, rules: TimedRules, opts: SummaryOption
     b_sub: inShootout && so ? so.kicks.b.map(mark) : finished.map((p) => String(p.b)),
     line: parts.join(' · '),
     server: null,
-    clock: inShootout || decided ? null : clockSummary(s.clock, rules.clock, periodLimitMs(rules, s.period), opts.at),
+    clock: inShootout || decided ? null : timedClockSummary(s, rules, opts.at),
+    ...(decided ? {} : pauseSummary(s.pause, opts.at)),
+    ...(shotVisible(s, rules, opts.at ?? s.clock.ref)
+      ? { shot: { running: !!s.shot?.running, remaining_ms: shotRemaining(s, opts.at ?? s.clock.ref)! } }
+      : {}),
     state_label: timedStateLabel(s, rules),
   };
 }
@@ -203,7 +224,7 @@ function summarizeSimple(s: SimpleSnapshot, rules: SimpleRules, opts: SummaryOpt
 
 /** One family-independent view of a snapshot — what list cards, the projector and the DB `summary` column carry. */
 export function summarize(snap: LiveSnapshot, rules: LiveRules, opts: SummaryOptions = {}): Summary {
-  if (snap.family === 'sets' && rules.family === 'sets') return summarizeSets(snap, rules, opts.names);
+  if (snap.family === 'sets' && rules.family === 'sets') return summarizeSets(snap, rules, opts.names, opts.at);
   if (snap.family === 'tennis' && rules.family === 'tennis') return summarizeTennis(snap, rules, opts.names);
   if (snap.family === 'timed' && rules.family === 'timed') return summarizeTimed(snap, rules, opts);
   if (snap.family === 'cricket' && rules.family === 'cricket') return summarizeCricket(snap, rules, opts);

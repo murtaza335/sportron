@@ -77,6 +77,8 @@ export function friendlyTournamentError(err: unknown, labels?: Record<string, st
     return `${playerPrefix(fieldRequired[2])}${prettyKey(fieldRequired[1], labels)} is required.`;
   }
   if (message.includes('FIELD_INVALID:live_rules_family')) return "Those scoring rules don't fit this sport's scoring.";
+  if (message.includes('FIELD_INVALID:short_name')) return 'Keep the short name to 14 characters or fewer.';
+  if (message.includes('FIELD_INVALID:board')) return 'That scoreboard setting isn’t allowed.';
   if (message.includes('LIVE_TAKEN')) return 'Someone else is scoring this match.';
   if (message.includes('ORG_SUSPENDED'))
     return 'This organization’s account is paused. Contact Sportron.';

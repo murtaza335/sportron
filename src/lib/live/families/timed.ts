@@ -4,7 +4,10 @@ import {
   type ClockState,
   type CounterSet,
   type Pair,
+  type Pause,
+  type PlayerStat,
   type Shootout,
+  type ShotClock,
   type Side,
   type TimedAction,
   type TimedRules,
@@ -13,8 +16,11 @@ import {
 
 const emptyCounters = (): CounterSet => ({ fouls: 0, timeouts: 0, yellow: 0, red: 0, corners: 0 });
 
-export function initTimed(_rules: TimedRules, at = 0): TimedSnapshot {
+const newShot = (base: number, at: number, running = false): ShotClock => ({ ...newClock(at), running, base });
+
+export function initTimed(rules: TimedRules, at = 0): TimedSnapshot {
   return {
+    ...(rules.shotClock ? { shot: newShot(rules.shotClock, at) } : {}),
     family: 'timed',
     state: 'live',
     period: 1,
@@ -58,6 +64,30 @@ export function timeoutLimit(rules: TimedRules, period: number): number | null {
   return period > rules.periods / 2 ? l.secondHalf : l.firstHalf;
 }
 
+/** Is the last regular period inside its late window (FIBA: 2:00 or less in Q4)? */
+function inLateWindow(s: TimedSnapshot, rules: TimedRules, at: number): boolean {
+  const limit = periodLimitMs(rules, s.period);
+  if (rules.lateTimeoutSeconds == null || rules.lateTimeoutMax == null || s.period !== rules.periods || limit == null) return false;
+  return limit - clockElapsed(s.clock, at) <= rules.lateTimeoutSeconds * 1000;
+}
+
+/**
+ * Timeouts `side` may have taken in total right now: the half's allowance, reduced in the late window so that no more
+ * than `lateTimeoutMax` can still be taken inside it (the surplus shows as already used). null = no limit.
+ */
+export function timeoutsAllowed(s: TimedSnapshot, rules: TimedRules, side: Side, at: number = s.clock.ref): number | null {
+  const limit = timeoutLimit(rules, s.period);
+  if (limit == null || !inLateWindow(s, rules, at)) return limit;
+  const early = s.counters[side].timeouts - (s.lateTimeouts?.[side] ?? 0);
+  return Math.min(limit, early + rules.lateTimeoutMax!);
+}
+
+/** Timeouts `side` can still take (never negative). null = no limit. */
+export function timeoutsLeft(s: TimedSnapshot, rules: TimedRules, side: Side, at?: number): number | null {
+  const allowed = timeoutsAllowed(s, rules, side, at);
+  return allowed == null ? null : Math.max(0, allowed - s.counters[side].timeouts);
+}
+
 // ─── Shootout maths ──────────────────────────────────────────────────────────
 
 export const shootoutNext = (so: Shootout): Side => {
@@ -85,18 +115,49 @@ export function shootoutWinner(so: Shootout, rounds: number): Side | null {
 
 const isHalfBoundary = (rules: TimedRules, period: number): boolean => rules.periods >= 2 && period === rules.periods / 2 + 1;
 
-function periodStartCounters(s: TimedSnapshot, rules: TimedRules, newPeriod: number): TimedSnapshot['counters'] {
-  const resetFouls =
-    rules.foulsReset === 'period' || (rules.foulsReset === 'half' && (isHalfBoundary(rules, newPeriod) || newPeriod > rules.periods));
-  const resetTimeouts = rules.timeoutLimits
+function resetsTimeouts(rules: TimedRules, newPeriod: number): boolean {
+  return rules.timeoutLimits
     ? isHalfBoundary(rules, newPeriod) || newPeriod > rules.periods       // each overtime has its own
     : rules.timeoutsPerHalf != null && (isHalfBoundary(rules, newPeriod) || newPeriod === rules.periods + 1);
-  const next = (c: CounterSet): CounterSet => ({
+}
+
+function periodStartCounters(s: TimedSnapshot, rules: TimedRules, newPeriod: number): TimedSnapshot['counters'] {
+  const carried = !!rules.otFoulsCarry && newPeriod > rules.periods;     // overtime fouls are 4th-quarter fouls
+  const resetFouls =
+    !carried &&
+    (rules.foulsReset === 'period' || (rules.foulsReset === 'half' && (isHalfBoundary(rules, newPeriod) || newPeriod > rules.periods)));
+  const resetTimeouts = resetsTimeouts(rules, newPeriod);
+  const next = (c: CounterSet, side: Side): CounterSet => ({
     ...c,
-    fouls: resetFouls ? 0 : c.fouls,
+    // A reset still keeps the fouls committed in the interval: they count in the new period.
+    fouls: resetFouls ? (s.intervalFouls?.[side] ?? 0) : c.fouls,
     timeouts: resetTimeouts ? 0 : c.timeouts,
   });
-  return { a: next(s.counters.a), b: next(s.counters.b) };
+  return { a: next(s.counters.a, 'a'), b: next(s.counters.b, 'b') };
+}
+
+const bump = (p: Pair | undefined, side: Side, delta: number): Pair => {
+  const cur = p ?? { a: 0, b: 0 };
+  return { ...cur, [side]: Math.max(0, cur[side] + delta) };
+};
+
+/** A foul / timeout / card change, with the bookkeeping the FIBA foul and timeout rules need. */
+function applyCounter(s: TimedSnapshot, rules: TimedRules, side: Side, key: keyof CounterSet, delta: number, at?: number): TimedSnapshot {
+  const cur = s.counters[side];
+  const val = Math.max(0, cur[key] + delta);
+  if (val === cur[key]) return s;
+  let st: TimedSnapshot = { ...s, counters: { ...s.counters, [side]: { ...cur, [key]: val } } };
+  // Taking a timeout back also ends its countdown.
+  if (key === 'timeouts' && delta < 0 && s.pause?.kind === 'timeout' && s.pause.side === side) st = { ...st, pause: null };
+  if (key === 'fouls' && rules.otFoulsCarry && s.state === 'break') {
+    st = { ...st, intervalFouls: bump(s.intervalFouls, side, val - cur.fouls) };
+  }
+  if (key === 'timeouts' && rules.lateTimeoutSeconds != null) {
+    const taken = s.lateTimeouts?.[side] ?? 0;
+    if (delta > 0 && inLateWindow(s, rules, at ?? s.clock.ref)) st = { ...st, lateTimeouts: bump(s.lateTimeouts, side, val - cur.timeouts) };
+    else if (delta < 0 && taken > 0) st = { ...st, lateTimeouts: bump(s.lateTimeouts, side, val - cur.timeouts) };
+  }
+  return st;
 }
 
 function shootoutEnabled(rules: TimedRules): boolean {
@@ -126,13 +187,59 @@ function afterTime(s: TimedSnapshot, rules: TimedRules): TimedSnapshot {
   return { ...s, state: 'decided', winner: null };                                      // referee picks the winner
 }
 
-function applyScore(s: TimedSnapshot, rules: TimedRules, side: Side, value: number, at?: number): TimedSnapshot {
+// ─── Shot clock ──────────────────────────────────────────────────────────────
+
+/** Apply a clock move to the shot clock too (it runs and stops with the game clock). */
+const moveShot = (shot: ShotClock, move: (c: ClockState) => ClockState): ShotClock => {
+  const c = move(shot);
+  const limit = shot.base * 1000;
+  return { ...c, elapsedMs: !c.running && c.elapsedMs > limit ? limit : c.elapsedMs, base: shot.base };
+};
+
+const withShot = (s: TimedSnapshot, move: (c: ClockState) => ClockState): TimedSnapshot =>
+  s.shot ? { ...s, shot: moveShot(s.shot, move) } : s;
+
+/** Time left on the shot clock at local time `at`; null when there is none. */
+export function shotRemaining(s: TimedSnapshot, at: number): number | null {
+  return s.shot ? Math.max(0, s.shot.base * 1000 - clockElapsed(s.shot, at)) : null;
+}
+
+/** The shot clock is blanked once the period has less time left than it does. */
+export function shotVisible(s: TimedSnapshot, rules: TimedRules, at: number): boolean {
+  const shot = shotRemaining(s, at);
+  if (shot == null || !rules.shotClock || s.phase === 'shootout' || s.state !== 'live') return false;
+  const limit = periodLimitMs(rules, s.period);
+  return rules.clock !== 'down' || limit == null || limit - clockElapsed(s.clock, at) >= shot;
+}
+
+// ─── Players ─────────────────────────────────────────────────────────────────
+
+function withPlayer(s: TimedSnapshot, id: string, stat: PlayerStat): TimedSnapshot {
+  const players = { ...(s.players ?? {}) };
+  if (stat.f === 0 && stat.p === 0) delete players[id];
+  else players[id] = stat;
+  return { ...s, players };
+}
+
+const playerOf = (s: TimedSnapshot, id: string, side: Side): PlayerStat => s.players?.[id] ?? { s: side, f: 0, p: 0 };
+
+const breakPause = (s: TimedSnapshot, rules: TimedRules, at: number): Pause | null => {
+  const halfTime = rules.periods >= 2 && s.period === rules.periods / 2;
+  const seconds = halfTime ? rules.halfTimeSeconds : rules.shortBreakSeconds;
+  return seconds ? { kind: 'interval', side: null, startedAt: at, seconds } : null;
+};
+
+function applyScore(s: TimedSnapshot, rules: TimedRules, side: Side, value: number, at?: number, player?: string): TimedSnapshot {
   if (s.phase === 'shootout' || s.state === 'decided') return s;
   const next = Math.max(0, s.scores[side] + value);
   if (next === s.scores[side]) return s;
   const scores = { ...s.scores, [side]: next };
   const byPeriod = s.byPeriod.map((p, i) => (i === s.period - 1 ? { ...p, [side]: Math.max(0, p[side] + (next - s.scores[side])) } : p));
   let st: TimedSnapshot = { ...s, scores, byPeriod };
+  if (player && rules.playerFouls) {
+    const cur = playerOf(s, player, side);
+    st = withPlayer(st, player, { ...cur, p: Math.max(0, cur.p + (next - s.scores[side])) });
+  }
   if (value > 0) {
     const overtime = st.period > rules.periods;
     const inOvertime = st.byPeriod.slice(rules.periods).reduce((n, p) => n + p[side], 0);
@@ -141,7 +248,7 @@ function applyScore(s: TimedSnapshot, rules: TimedRules, side: Side, value: numb
         ? inOvertime >= rules.otTarget                                      // replaces the regular target
         : (rules.target != null && next >= rules.target) || (rules.overtime === 'golden_goal' && overtime);
     if (decided) {
-      st = { ...st, state: 'decided', winner: side, clock: clockStop(st.clock, at ?? st.clock.ref) };
+      st = withShot({ ...st, state: 'decided', winner: side, clock: clockStop(st.clock, at ?? st.clock.ref) }, (c) => clockStop(c, at ?? c.ref));
     }
   }
   return st;
@@ -155,24 +262,65 @@ function stopAtZero(c: ClockState, rules: TimedRules, period: number): ClockStat
 
 export function reduceTimed(s: TimedSnapshot, action: TimedAction, rules: TimedRules): TimedSnapshot {
   switch (action.t) {
-    case 'clockStart':
+    case 'clockStart': {
       if (s.state !== 'live' || s.phase === 'shootout') return s;
-      return { ...s, clock: clockStart(s.clock, action.at) };
+      const st = withShot({ ...s, clock: clockStart(s.clock, action.at) }, (c) => clockStart(c, action.at));
+      return st.pause ? { ...st, pause: null } : st;          // play has resumed
+    }
     case 'clockStop':
-      return { ...s, clock: stopAtZero(clockStop(s.clock, action.at), rules, s.period) };
+      return withShot({ ...s, clock: stopAtZero(clockStop(s.clock, action.at), rules, s.period) }, (c) => clockStop(c, action.at));
     case 'clockSync':
-      return { ...s, clock: clockSync(s.clock, action.at) };
+      return withShot({ ...s, clock: clockSync(s.clock, action.at) }, (c) => clockSync(c, action.at));
     case 'clockSet':
       return { ...s, clock: clockSet(action.ms, action.at, s.clock.running) };
 
     case 'score':
-      return applyScore(s, rules, action.side, action.value, action.at);
+      return applyScore(s, rules, action.side, action.value, action.at, action.player);
+
+    case 'takeTimeout': {
+      if (s.state !== 'live' || s.phase === 'shootout' || !rules.counters.includes('timeouts')) return s;
+      if (timeoutsLeft(s, rules, action.side, action.at) === 0) return s;
+      // The game and shot clocks stop, the timeout is charged and its own countdown starts.
+      const stopped = withShot(
+        { ...s, clock: stopAtZero(clockStop(s.clock, action.at), rules, s.period) },
+        (c) => clockStop(c, action.at),
+      );
+      const st = applyCounter(stopped, rules, action.side, 'timeouts', 1, action.at);
+      const seconds = rules.timeoutSeconds;
+      return seconds ? { ...st, pause: { kind: 'timeout', side: action.side, startedAt: action.at, seconds } } : st;
+    }
+
+    case 'endPause':
+      return s.pause ? { ...s, pause: null } : s;
+
+    case 'shotReset': {
+      if (!rules.shotClock || action.to <= 0) return s;
+      return { ...s, shot: newShot(action.to, action.at, s.clock.running) };
+    }
+
+    case 'possession':
+      return (s.possession ?? null) === action.side ? s : { ...s, possession: action.side };
+
+    case 'playerFoul': {
+      if (!rules.playerFouls) return s;
+      const cur = playerOf(s, action.player, action.side);
+      const f = Math.max(0, Math.min(rules.maxPlayerFouls ?? 5, cur.f + action.delta));
+      if (f === cur.f) return s;
+      const st = withPlayer(s, action.player, { ...cur, f });
+      // A player's foul is also a team foul.
+      return rules.counters.includes('team_fouls') ? applyCounter(st, rules, action.side, 'fouls', f - cur.f, action.at) : st;
+    }
 
     case 'endPeriod': {
       if (s.state !== 'live' || s.phase === 'shootout') return s;
       if (s.period > rules.periods && rules.otTarget) return s;           // ends by score only
-      const stopped: TimedSnapshot = { ...s, clock: stopAtZero(clockStop(s.clock, action.at), rules, s.period) };
-      return afterTime(stopped, rules);
+      const stopped = withShot(
+        { ...s, clock: stopAtZero(clockStop(s.clock, action.at), rules, s.period) },
+        (c) => clockStop(c, action.at),
+      );
+      const after = afterTime(stopped, rules);
+      const pause = after.state === 'break' ? breakPause(s, rules, action.at) : null;
+      return pause || after.pause ? { ...after, pause } : after;
     }
 
     case 'nextPeriod': {
@@ -187,6 +335,10 @@ export function reduceTimed(s: TimedSnapshot, action: TimedAction, rules: TimedR
         clock: newClock(s.clock.ref),
         counters: periodStartCounters(s, rules, period),
         addedMinutes: 0,
+        ...(s.intervalFouls ? { intervalFouls: { a: 0, b: 0 } } : {}),
+        ...(s.pause ? { pause: null } : {}),
+        ...(rules.shotClock ? { shot: newShot(rules.shotClock, s.clock.ref) } : {}),
+        ...(s.lateTimeouts && resetsTimeouts(rules, period) ? { lateTimeouts: { a: 0, b: 0 } } : {}),
       };
     }
 
@@ -203,11 +355,8 @@ export function reduceTimed(s: TimedSnapshot, action: TimedAction, rules: TimedR
       return { ...s, shootout, state: w ? 'decided' : 'live', winner: w };
     }
 
-    case 'counter': {
-      const cur = s.counters[action.side];
-      const val = Math.max(0, cur[action.key] + action.delta);
-      return { ...s, counters: { ...s.counters, [action.side]: { ...cur, [action.key]: val } } };
-    }
+    case 'counter':
+      return applyCounter(s, rules, action.side, action.key, action.delta, action.at);
 
     case 'addedTime':
       return { ...s, addedMinutes: Math.max(0, Math.min(30, action.minutes)) };
