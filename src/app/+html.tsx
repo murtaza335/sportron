@@ -36,6 +36,16 @@ export default function Root({ children }: PropsWithChildren) {
           }}
         />
 
+        {/* The marketing landing page owns "/" (see landing/index.html + scripts/build-web.sh).
+            Remember that this browser uses the web app so "/" sends it straight back here, and when the
+            shell is served from /app show the router "/" so the Communities home loads. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{document.cookie='sportron_app=1;path=/;max-age=31536000;samesite=lax';if(location.pathname==='/app'){history.replaceState(null,'','/'+location.search+location.hash);}}catch(e){}",
+          }}
+        />
+
         <ScrollViewStyleReset />
         {/* Stop the phone browser's pull-down gesture from reloading the whole app */}
         <style dangerouslySetInnerHTML={{ __html: 'html,body{overscroll-behavior-y:contain}' }} />
