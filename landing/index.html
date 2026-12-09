@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Sportron — Every game has a home</title>
-  <meta name="description" content="Sportron: communities, pick-up sessions, tournaments and live scores for every sport you play. Free on Android and the web." />
+  <title>Sportron — The all-in-one sports app</title>
+  <meta name="description" content="Sportron is the all-in-one sports app: tournaments, communities, chats and live scoring for every sport you play. Free on Android and the web." />
   <link rel="canonical" href="https://sportron.app/" />
-  <meta name="theme-color" content="#07070c" />
+  <meta name="theme-color" content="#050b14" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Sportron" />
-  <meta property="og:title" content="Sportron — Every game has a home" />
-  <meta property="og:description" content="Communities, pick-up sessions, tournaments and live scores for every sport you play." />
+  <meta property="og:title" content="Sportron — The all-in-one sports app" />
+  <meta property="og:description" content="Tournaments, communities, chats and live scoring in one app." />
   <meta property="og:url" content="https://sportron.app/" />
   <meta property="og:image" content="https://sportron.app/icon-512.png" />
   <meta name="twitter:card" content="summary" />
@@ -35,225 +35,379 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Unbounded:wght@700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&family=Unbounded:wght@700;900&display=swap" rel="stylesheet" />
 
   <style>
     :root {
-      --bg: #07070c;
-      --ink: #f4f4ef;
-      --muted: #8e8e9c;
+      /* Palette sampled from the Sportron logo: deep blue -> teal -> green */
+      --bg: #050b14;
+      --card: #0b1521;
+      --card-2: #11202f;
+      --ink: #f3f7fb;
+      --soft: #c9d6e6;
+      --muted: #8a9bb0;
       --line: rgba(255, 255, 255, 0.1);
-      --lime: #c8f23c;
-      --card: #101018;
+      --blue: #2e9bff;
+      --teal: #2e9bff;
+      --green: #2e9bff;
+      --band: #2e9bff;
+      --on-accent: #04121f;
+      --grad: #2e9bff;
+      --grad-light: #2e9bff;
       --display: 'Unbounded', 'Arial Black', system-ui, sans-serif;
+      --mono: 'Space Mono', ui-monospace, monospace;
       --body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     }
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html { scroll-behavior: smooth; }
-    body {
-      font-family: var(--body);
-      background:
-        radial-gradient(900px 600px at 0% 0%, rgba(120, 110, 200, 0.16), transparent 60%),
-        radial-gradient(800px 600px at 100% 40%, rgba(60, 200, 160, 0.08), transparent 60%),
-        var(--bg);
-      color: var(--ink);
-      line-height: 1.55;
-      -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
-    }
+    body { font-family: var(--body); background: var(--bg); color: var(--ink); line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
     a { color: inherit; text-decoration: none; }
-    .wrap { width: min(1120px, 100% - 48px); margin-inline: auto; }
+    img, svg { display: block; }
+    .wrap { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 24px; }
+    .mono { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .disp { font-family: var(--display); text-transform: uppercase; letter-spacing: -0.02em; }
+    .grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+    .grad-text-light { background: var(--grad-light); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
 
-    /* ---------- nav ---------- */
-    nav { position: sticky; top: 0; z-index: 10; background: rgba(7, 7, 12, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
-    .nav-in { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 900; font-size: 15px; letter-spacing: 0.04em; }
-    .brand img { width: 28px; height: 28px; border-radius: 8px; }
-    .nav-links { display: flex; align-items: center; gap: 28px; font-size: 14px; font-weight: 500; color: var(--muted); }
-    .nav-links a:hover { color: var(--ink); }
-    .nav-links .pill { color: var(--ink); border: 1px solid var(--line); padding: 8px 16px; border-radius: 999px; }
-    .nav-links .pill:hover { border-color: var(--lime); }
-
-    /* ---------- buttons ---------- */
-    .btn { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; padding: 15px 26px; border-radius: 999px; transition: transform 0.18s ease, box-shadow 0.18s ease; }
+    /* buttons */
+    .btn { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; padding: 15px 26px; border-radius: 999px; transition: transform 0.18s ease; }
     .btn:hover { transform: translateY(-2px); }
-    .btn-lime { background: var(--lime); color: #0a0a0f; box-shadow: 0 0 36px rgba(200, 242, 60, 0.28); }
-    .btn-ghost { border: 1px solid var(--line); color: var(--ink); }
+    .btn-accent { background: var(--grad-light); color: var(--on-accent); box-shadow: 0 0 36px rgba(46, 155, 255, 0.35); }
+    .btn-ghost { border: 1px solid rgba(255, 255, 255, 0.25); }
     .btn-ghost:hover { border-color: var(--ink); }
-    .btn-dark { background: #0a0a0f; color: var(--lime); }
+    .btn-white { background: #04121f; color: #fff; }
 
-    /* ---------- hero ---------- */
-    .hero { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 48px; align-items: center; min-height: calc(100vh - 64px); padding: 56px 0 72px; }
-    h1 { font-family: var(--display); font-weight: 900; text-transform: uppercase; line-height: 0.98; letter-spacing: -0.02em; font-size: clamp(40px, 6.6vw, 84px); }
-    h1 .lime { color: var(--lime); }
-    .sub { margin-top: 28px; max-width: 460px; font-size: 18px; color: #c9c9d3; }
+    /* nav */
+    .nav { position: sticky; top: 0; z-index: 10; background: rgba(5, 11, 20, 0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .nav-in { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 900; font-size: 15px; letter-spacing: 0.04em; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    .nav-links { display: flex; align-items: center; gap: 26px; font-size: 14px; font-weight: 500; color: var(--muted); }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-links .pill { color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.25); padding: 8px 18px; border-radius: 999px; }
+    .nav-links .pill:hover { border-color: var(--teal); }
+
+    /* hero */
+    .hero { position: relative; overflow: hidden; }
+    .hero-in { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 48px; padding-top: 96px; padding-bottom: 60px; }
+    .hero-copy { flex: 1 1 520px; min-width: 0; }
+    .chip { display: inline-flex; align-items: center; gap: 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; padding: 7px 14px; color: var(--soft); }
+    .chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    h1 { margin-top: 26px; font-weight: 900; font-size: clamp(46px, 7vw, 96px); line-height: 0.98; }
+    .sub { margin-top: 30px; max-width: 470px; font-size: 19px; color: var(--soft); }
     .cta { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 14px; }
-    .meta { margin-top: 26px; font-size: 13px; color: var(--muted); display: flex; gap: 18px; flex-wrap: wrap; }
-    .meta span::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); margin-right: 8px; vertical-align: middle; }
+    .meta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px 22px; }
 
-    .visual { position: relative; height: 460px; }
-    .star { position: absolute; top: -8px; left: 14%; width: 76px; color: var(--lime); animation: spin 14s linear infinite; }
-    .card { position: absolute; background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.45); }
-    .bracket { top: 56px; left: 0; width: 78%; height: 300px; padding: 22px; animation: float 7s ease-in-out infinite; }
-    .tag { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
-    .rows { margin-top: 16px; display: grid; gap: 10px; }
-    .row { display: flex; justify-content: space-between; align-items: center; background: #171722; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 500; }
-    .row b { font-family: var(--display); font-weight: 700; font-size: 15px; }
-    .row.win { outline: 1px solid rgba(200, 242, 60, 0.55); }
-    .row.win b { color: var(--lime); }
-    .line { height: 14px; margin: 6px 0 6px 28px; border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); border-bottom-left-radius: 10px; }
-    .live { right: 0; bottom: 8px; width: 62%; padding: 20px; animation: float 6s ease-in-out -2s infinite; border-color: rgba(200, 242, 60, 0.35); }
-    .live .tag { color: var(--lime); display: flex; align-items: center; gap: 8px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); animation: pulse 1.6s ease-in-out infinite; }
-    .score { margin-top: 14px; display: flex; align-items: baseline; justify-content: space-between; font-family: var(--display); font-weight: 900; }
-    .score .n { font-size: 46px; }
-    .score .vs { font-size: 12px; color: var(--muted); font-weight: 700; }
-    .names { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .badge { position: absolute; right: 4%; top: 18px; width: 104px; height: 104px; border-radius: 50%; background: var(--lime); color: #0a0a0f; display: grid; place-items: center; text-align: center; font-family: var(--display); font-weight: 900; font-size: 13px; line-height: 1.15; transform: rotate(12deg); }
+    /* scoreboard collage */
+    .collage { flex: 1 1 440px; min-width: 0; }
+    .spark { position: absolute; top: -6px; left: 2%; width: 64px; height: 64px; animation: spin 16s linear infinite; }
+    .tile { background: var(--card); border-radius: 24px; padding: 36px; min-width: 0; }
+    .peek { position: absolute; top: 28px; right: 0; width: 68%; padding: 18px; transform: rotate(4deg); animation: floatr 8s ease-in-out infinite; }
+    .peek .rows { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500; }
+    .peek .rows div { display: flex; justify-content: space-between; background: var(--card-2); border-radius: 10px; padding: 10px 12px; }
+    .peek .rows b { font-family: var(--display); font-size: 14px; }
+    .board { border-color: rgba(46, 155, 255, 0.4); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); animation: float 7s ease-in-out -2s infinite; }
+    .board-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .live { display: inline-flex; align-items: center; gap: 8px; color: var(--green); }
+    .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.6s ease-in-out infinite; }
+    .score-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .score-row .name { font-size: 18px; font-weight: 600; }
+    .score-row .n { font-weight: 900; font-size: 60px; line-height: 1; }
+    .pips { display: flex; gap: 6px; }
+    .pips i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--muted); }
+    .pips i.on { background: var(--green); border-color: var(--green); }
+    .hr { height: 14px; }
+    .games { margin-top: 18px; display: flex; align-items: center; gap: 14px; }
+    .games div { flex: 1; display: flex; gap: 4px; }
+    .games div span { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); }
+    .games div span.won { background: var(--green); }
+    .games div span.now { background: var(--teal); }
+    .toast { position: absolute; bottom: 0; right: 0; width: 72%; padding: 16px 18px; display: flex; align-items: center; gap: 14px; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5); }
+    .toast .ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--grad-light); display: grid; place-items: center; }
+    .toast b { display: block; font-size: 14px; font-weight: 600; }
+    .toast span { font-size: 13px; color: var(--muted); }
 
-    /* ---------- features ---------- */
-    section.block { padding: 110px 0; }
-    .eyebrow { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--lime); font-weight: 600; }
-    h2 { font-family: var(--display); font-weight: 900; text-transform: uppercase; letter-spacing: -0.02em; line-height: 1.02; font-size: clamp(30px, 4.6vw, 56px); margin-top: 14px; max-width: 720px; }
-    .grid { margin-top: 56px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-    .feat { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 28px 24px 30px; transition: border-color 0.2s ease, transform 0.2s ease; }
-    .feat:hover { border-color: rgba(200, 242, 60, 0.5); transform: translateY(-4px); }
-    .feat .num { font-family: var(--display); font-weight: 700; font-size: 13px; color: var(--lime); }
-    .feat h3 { font-family: var(--display); font-weight: 700; font-size: 19px; margin: 40px 0 10px; text-transform: uppercase; }
-    .feat p { font-size: 14.5px; color: var(--muted); }
+    /* ticker */
+    .ticker { padding: 22px 0; overflow: hidden; }
+    .track { display: flex; gap: 44px; width: max-content; }
+    .track.run { animation: tick 45s linear infinite; }
+    .track .it { display: flex; align-items: center; gap: 44px; flex: none; }
+    .track .it span { font-weight: 700; font-size: 26px; color: #dbe5f1; white-space: nowrap; }
 
-    .sports { margin-top: 64px; padding-top: 28px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 14px; color: var(--muted); }
-    .sports b { color: var(--ink); font-weight: 600; }
+    /* features */
+    .features { padding-top: 110px; padding-bottom: 40px; }
+    .eyebrow { color: var(--green); font-weight: 700; }
+    h2 { margin-top: 14px; max-width: 720px; font-weight: 900; font-size: clamp(32px, 4.6vw, 56px); line-height: 1.02; }
+    .row { display: flex; flex-wrap: wrap; gap: 16px; }
+    .row.first { margin-top: 52px; }
+    .row + .row { margin-top: 16px; }
+    .f-wide { flex: 2 1 560px; display: flex; flex-wrap: wrap; gap: 28px; align-items: center; }
+    .f-narrow { flex: 1 1 300px; }
+    .f-copy { flex: 1 1 240px; min-width: 0; }
+    .num { color: var(--teal); font-weight: 700; }
+    .tile h3 { margin-top: 36px; font-weight: 700; font-size: 20px; letter-spacing: -0.01em; }
+    .tile p { margin-top: 10px; font-size: 15px; color: var(--muted); }
+    .f-narrow p { margin-bottom: 18px; }
+    .mock { background: var(--card-2); border-radius: 18px; padding: 18px; }
+    .f-wide .mock { flex: 1 1 260px; min-width: 0; }
+    .mock-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 15px; }
+    .tag { border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; padding: 3px 10px; }
+    .lb { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .lb div { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+    .av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+    .lb em { flex: none; width: 64px; font-style: normal; }
+    .bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); }
+    .bar i { display: block; height: 8px; border-radius: 4px; background: var(--grad-light); }
+    .sess-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+    .sess-sub { margin-top: 4px; font-size: 13px; color: var(--muted); }
+    .sess-act { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .sess-act button { font: 600 13px var(--body); min-height: 44px; padding: 10px 18px; border-radius: 999px; cursor: default; }
+    .b-ok { border: 0; background: var(--grad-light); color: var(--on-accent); }
+    .b-no { background: transparent; color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.25); }
+    .streak-top { display: flex; align-items: center; gap: 12px; }
+    .days { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .days i { width: 18px; height: 18px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); }
+    .days i.on { background: linear-gradient(135deg, var(--teal), var(--green)); }
+    .bracket-svg { flex: 1 1 300px; min-width: 0; max-width: 100%; height: auto; }
 
-    /* ---------- organisers (lime band) ---------- */
-    .band { position: relative; background: var(--lime); color: #0a0a0f; padding: 130px 0 120px; margin-top: 40px; }
-    .band::before { content: ''; position: absolute; left: 0; right: 0; top: -17px; height: 18px; background: radial-gradient(circle at 18px 18px, var(--lime) 17px, transparent 18px) 0 0 / 36px 18px repeat-x; }
-    .band .eyebrow { color: #0a0a0f; opacity: 0.6; }
-    .band h2 { max-width: 880px; }
-    .band p { margin-top: 26px; max-width: 520px; font-size: 18px; font-weight: 500; }
-    .band .cta { margin-top: 36px; }
-    .band .list { margin-top: 44px; display: flex; flex-wrap: wrap; gap: 10px; }
-    .band .list span { border: 2px solid #0a0a0f; border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 600; }
 
-    /* ---------- closing ---------- */
-    .closing { text-align: center; padding: 130px 0 110px; }
-    .closing h2 { margin-inline: auto; max-width: 900px; font-size: clamp(36px, 6.4vw, 78px); }
-    .closing .cta { justify-content: center; }
+    /* sections */
+    .sec { padding-top: 150px; padding-bottom: 20px; }
+    .split { display: flex; flex-wrap: wrap; align-items: center; gap: 80px; }
+    .split.flip { flex-direction: row-reverse; }
+    .split .copy { flex: 1 1 380px; min-width: 0; }
+    .split .vis { flex: 1 1 380px; min-width: 0; }
+    .copy p { margin-top: 28px; max-width: 480px; font-size: 18px; color: var(--soft); }
+    .pts { margin-top: 22px; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 15px; font-weight: 500; }
+    .pts li { padding-left: 22px; position: relative; }
+    .pts li::before { content: ''; position: absolute; left: 0; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--teal); }
+    .msgs { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+    .msg { align-self: flex-start; max-width: 85%; background: var(--card); border-radius: 14px; padding: 10px 14px; }
+    .msg b { display: block; font-size: 12px; color: var(--soft); margin-bottom: 2px; }
+    .msg.me { align-self: flex-end; background: var(--teal); color: #04121f; }
+    .sec .row.first { margin-top: 40px; }
+    .sec .f-narrow .mock, .sec .f-narrow .days { margin-top: 4px; }
 
-    footer { border-top: 1px solid var(--line); padding: 28px 0 40px; font-size: 13px; color: var(--muted); }
-    .foot { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; align-items: center; }
-    .foot nav, .foot .links { display: flex; gap: 24px; position: static; background: none; border: 0; backdrop-filter: none; }
+    /* organisers */
+    .org { padding-top: 150px; }
+    .panel { background: var(--band); border-radius: 40px; padding: clamp(28px, 5vw, 72px); display: flex; flex-wrap: wrap; gap: 48px; align-items: center; }
+    .panel-copy { flex: 1 1 440px; min-width: 0; }
+    .panel .mono.k { color: #04121f; opacity: 0.8; font-weight: 700; }
+    .panel h2 { color: #04121f; font-size: clamp(30px, 4.4vw, 54px); }
+    .panel p { margin-top: 24px; max-width: 500px; font-size: 18px; font-weight: 500; color: #04121f; }
+    .chips { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .chips span { border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 999px; padding: 7px 15px; font-size: 14px; font-weight: 600; color: #fff; }
+    .panel .btn { margin-top: 34px; }
+    .proj { flex: 1 1 320px; min-width: 0; background: var(--bg); border-radius: 26px; padding: 22px; }
+    .proj-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .courts { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .courts div { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 14px; padding: 14px 16px; }
+    .courts .mono { flex: none; width: 58px; }
+    .courts em { flex: 1; min-width: 0; font-style: normal; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .courts b { flex: none; font-family: var(--display); font-weight: 900; font-size: 20px; color: var(--green); }
+
+    /* closing + footer */
+    .closing { padding-top: 190px; padding-bottom: 150px; text-align: center; }
+    .closing h2 { margin: 0 auto; max-width: 900px; font-size: clamp(38px, 6.4vw, 80px); line-height: 1; }
+    .closing .cta { justify-content: center; margin-top: 34px; }
+        .foot { padding-top: 28px; padding-bottom: 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 28px; font-size: 13px; color: var(--muted); }
+    .foot nav { display: flex; gap: 24px; }
     .foot a:hover { color: var(--ink); }
 
-    /* ---------- motion ---------- */
-    @keyframes float { 50% { transform: translateY(-12px); } }
+    /* motion */
+    @keyframes tick { to { transform: translateX(-50%); } }
+    @keyframes float { 50% { transform: translateY(-10px); } }
+    @keyframes floatr { 50% { transform: rotate(4deg) translateY(-10px); } }
     @keyframes spin { to { transform: rotate(360deg); } }
-    @keyframes pulse { 50% { opacity: 0.3; } }
+    @keyframes pulse { 50% { opacity: 0.25; } }
     .reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.7s ease, transform 0.7s ease; }
     .reveal.in { opacity: 1; transform: none; }
     @media (prefers-reduced-motion: reduce) {
-      * { animation: none !important; transition: none !important; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
       .reveal { opacity: 1; transform: none; }
       html { scroll-behavior: auto; }
     }
 
-    /* ---------- responsive ---------- */
-    @media (max-width: 960px) {
-      .hero { grid-template-columns: 1fr; min-height: 0; padding-top: 40px; }
-      .visual { height: 420px; max-width: 520px; width: 100%; margin-inline: auto; }
-      .grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    @media (max-width: 560px) {
+    @media (max-width: 640px) {
       .nav-links a:not(.pill) { display: none; }
-      .grid { grid-template-columns: 1fr; }
-      section.block { padding: 80px 0; }
-      .visual { height: 400px; }
-      .bracket { width: 86%; }
-      .live { width: 74%; }
-      .badge { width: 84px; height: 84px; font-size: 11px; }
+      .features { padding-top: 80px; }
+      .closing { padding-top: 90px; padding-bottom: 80px; }
+      .score-row .n { font-size: 48px; }
     }
   </style>
 </head>
 <body>
-  <nav>
+  <header class="nav">
     <div class="wrap nav-in">
-      <a class="brand" href="/?landing"><img src="/icon-192.png" alt="" width="28" height="28" />SPORTRON</a>
-      <div class="nav-links">
-        <a href="#features">Features</a>
-        <a href="#organisers">Organisers</a>
-        <a class="pill" href="/app">Open web app ↗</a>
-      </div>
+      <a class="brand" href="/?landing"><img src="/icon-192.png" alt="" width="30" height="30" />SPORTRON</a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#tournaments">Tournaments</a>
+        <a href="#communities">Communities</a>
+        <a href="#chats">Chats</a>
+        <a href="#live">Live scoring</a>
+        <a class="pill" href="/app">Open web app</a>
+      </nav>
     </div>
-  </nav>
+  </header>
 
   <main>
-    <div class="wrap hero">
-      <div>
-        <h1>Every game<br />has a<br /><span class="lime">home.</span></h1>
-        <p class="sub">Communities, pick-up sessions, tournaments and live scores — for every sport you play.</p>
-        <div class="cta">
-          <a class="btn btn-lime" href="https://play.google.com/store/apps/details?id=com.murtazabaig.T3S" rel="noopener">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.2v17.6c0 .6.7 1 1.2.6L20 12 6.2 2.6C5.7 2.2 5 2.6 5 3.2z"/></svg>
-            Get it on Google Play
-          </a>
-          <a class="btn btn-ghost" href="/app">Open web app</a>
-        </div>
-        <div class="meta"><span>Free</span><span>Android &amp; web</span><span>iOS coming soon</span></div>
-      </div>
-
-      <div class="visual" aria-hidden="true">
-        <svg class="star" viewBox="0 0 100 100"><path fill="currentColor" d="M50 0c3 27 23 47 50 50-27 3-47 23-50 50-3-27-23-47-50-50C27 47 47 27 50 0z"/></svg>
-        <div class="card bracket">
-          <div class="tag">Semi-final · Table tennis</div>
-          <div class="rows">
-            <div class="row win">Ayesha K. <b>3</b></div>
-            <div class="row">Hamza R. <b>1</b></div>
-          </div>
-          <div class="line"></div>
-          <div class="rows">
-            <div class="row win">Ayesha K. <b>—</b></div>
-            <div class="row">Final · Court 2 <b>→</b></div>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <h1 class="disp">All<br />in one<br /><span class="grad-text">app.</span></h1>
+          <p class="sub">Tournaments, communities, chats and live scoring for every sport you play. One app, one place.</p>
+          <div class="cta">
+            <a class="btn btn-accent" href="https://play.google.com/store/apps/details?id=com.murtazabaig.T3S" rel="noopener">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.2v17.6c0 .6.7 1 1.2.6L20 12 6.2 2.6C5.7 2.2 5 2.6 5 3.2z"/></svg>
+              Get it on Google Play
+            </a>
+            <a class="btn btn-ghost" href="/app">Open web app</a>
           </div>
         </div>
-        <div class="card live">
-          <div class="tag"><span class="dot"></span>Live now</div>
-          <div class="score"><span class="n">11</span><span class="vs">VS</span><span class="n">9</span></div>
-          <div class="names"><span>Team Alpha</span><span>Team Bravo</span></div>
-        </div>
-        <div class="badge">LIVE<br />SCORES</div>
-      </div>
-    </div>
 
-    <section class="block wrap" id="features">
-      <div class="eyebrow reveal">What it does</div>
-      <h2 class="reveal">Four things. Done well.</h2>
-      <div class="grid">
-        <div class="feat reveal"><span class="num">01</span><h3>Communities</h3><p>Start a club for your campus, office or neighbourhood. Post, chat and track every match you play.</p></div>
-        <div class="feat reveal"><span class="num">02</span><h3>Sessions</h3><p>Need one more player? Post a session, approve who joins and chat before you meet.</p></div>
-        <div class="feat reveal"><span class="num">03</span><h3>Tournaments</h3><p>Brackets, leagues and groups with live standings, schedules and results you can follow from your phone.</p></div>
-        <div class="feat reveal"><span class="num">04</span><h3>Streaks</h3><p>Show up, play, repeat. A daily streak keeps you and your friends on the court.</p></div>
-      </div>
-      <div class="sports reveal">
-        <b>Built for</b><span>Table tennis</span><span>Badminton</span><span>Tennis</span><span>Squash</span><span>Pickleball</span><span>Football</span><span>Cricket</span><span>Volleyball</span><span>Basketball</span><span>+ more</span>
-      </div>
-    </section>
+        <div class="collage" aria-hidden="true">
 
-    <section class="band" id="organisers">
-      <div class="wrap">
-        <div class="eyebrow">For organisers</div>
-        <h2>Running an event? Skip the spreadsheets.</h2>
-        <p>Sportron already powered Arcadium, the gaming event at SEECS. Set up entries, draw the bracket, score live and put the results on a big screen.</p>
-        <div class="list"><span>Single &amp; double elimination</span><span>Leagues</span><span>Groups + knockout</span><span>Live scoring</span><span>Projector screen</span><span>Match schedule</span></div>
-        <div class="cta">
-          <a class="btn btn-dark" href="/tournament/f796990e-06c8-45e4-b589-51190785c651">See a real tournament →</a>
+          <div class="tile board">
+            <div class="board-head"><span class="mono">Table tennis · Court 2</span><span class="mono live"><i></i>Live</span></div>
+            <div class="score-row" style="margin-top:18px">
+              <div class="name">Ayesha K.</div>
+              <div class="pips"><i class="on"></i><i class="on"></i><i></i></div>
+              <div class="n disp grad-text-light">11</div>
+            </div>
+            <div class="hr"></div>
+            <div class="score-row">
+              <div class="name" style="color:var(--soft)">Hamza R.</div>
+              <div class="pips"><i class="on"></i><i></i><i></i></div>
+              <div class="n disp" style="color:var(--soft)">9</div>
+            </div>
+            <div class="games"><span class="mono">Game 3 · Best of 5</span><div><span class="won"></span><span class="won"></span><span class="now"></span><span></span><span></span></div></div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="closing wrap">
-      <h2 class="reveal">Get in the game.</h2>
+    <!-- TOURNAMENTS -->
+    <section class="wrap sec" id="tournaments">
+      <div class="split">
+        <div class="copy reveal">
+          <div class="mono eyebrow">Tournaments</div>
+          <h2 class="disp">Brackets, leagues and groups.</h2>
+          <p>Run single or double elimination, round-robin leagues, or groups plus knockout. Follow draws, schedules, standings and results live from your phone.</p>
+        </div>
+        <div class="tile vis reveal" aria-hidden="true">
+          <svg class="bracket-svg" viewBox="0 0 440 246" fill="none" stroke="#8a9bb0" stroke-width="2">
+            <path d="M120 28H140V78M120 78H140M140 53H160M120 168H140V218M120 218H140M140 193H160M280 53H300V193M280 193H300M300 123H320"/>
+            <g fill="#11202f" stroke="rgba(255,255,255,.2)" stroke-width="1"><rect x="0" y="10" width="120" height="36" rx="8"/><rect x="0" y="60" width="120" height="36" rx="8"/><rect x="0" y="150" width="120" height="36" rx="8"/><rect x="0" y="200" width="120" height="36" rx="8"/><rect x="160" y="35" width="120" height="36" rx="8"/><rect x="160" y="175" width="120" height="36" rx="8"/></g>
+            <rect x="320" y="105" width="120" height="36" rx="8" fill="#2e9bff" stroke="none"/>
+            <g fill="#f3f7fb" stroke="none" font-family="Inter,sans-serif" font-size="13" font-weight="500"><text x="14" y="33">Sara</text><text x="14" y="83">Bilal</text><text x="14" y="173">Ayesha</text><text x="14" y="223">Hamza</text><text x="174" y="58">Sara</text><text x="174" y="198">Ayesha</text></g>
+            <text x="334" y="128" fill="#04121f" stroke="none" font-family="Inter,sans-serif" font-size="13" font-weight="600">Champion</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMMUNITIES -->
+    <section class="wrap sec" id="communities">
+      <div class="split flip">
+        <div class="copy reveal">
+          <div class="mono eyebrow">Communities</div>
+          <h2 class="disp">A home for your club, campus or office.</h2>
+          <p>Create a public or private community for one sport. Share posts and photos, record matches, and climb the leaderboard together.</p>
+        </div>
+        <div class="tile vis reveal" aria-hidden="true">
+          <div class="mock">
+            <div class="mock-head"><span>Campus Table Tennis</span></div>
+            <div class="lb">
+              <div><span class="av" style="background:#2e9bff;color:#04121f">A</span><em>Ayesha</em><span class="bar"><i style="width:88%"></i></span></div>
+              <div><span class="av" style="background:#2e9bff;color:#04121f">H</span><em>Hamza</em><span class="bar"><i style="width:64%"></i></span></div>
+              <div><span class="av" style="background:#2e9bff;color:#04121f">S</span><em>Sara</em><span class="bar"><i style="width:46%"></i></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHATS -->
+    <section class="wrap sec" id="chats">
+      <div class="split">
+        <div class="copy reveal">
+          <div class="mono eyebrow">Chats</div>
+          <h2 class="disp">Talk to your people, in the same app.</h2>
+          <p>Every community and every session has its own live chat. Reply to a message, see unread counts, and get a push when someone needs you.</p>
+        </div>
+        <div class="tile vis reveal" aria-hidden="true">
+          <div class="mock chat">
+            <div class="mock-head"><span>Friday doubles</span></div>
+            <div class="msgs">
+              <div class="msg"><b>Hamza</b>Court 2 is booked, who's in?</div>
+              <div class="msg me">I'm in. Bringing spare balls.</div>
+              <div class="msg"><b>Sara</b>See you at 6:30!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE SCORING -->
+    <section class="wrap sec" id="live">
+      <div class="split flip">
+        <div class="copy reveal">
+          <div class="mono eyebrow">Live scoring</div>
+          <h2 class="disp">Score every point. Everyone follows live.</h2>
+          <p>Referees score point by point, even with a weak connection. Players and spectators follow in the app, and the big screen shows every court at once.</p>
+        </div>
+        <div class="tile vis reveal" aria-hidden="true">
+          <div class="board-head"><span class="mono">Table tennis · Court 2</span><span class="mono live"><i></i>Live</span></div>
+          <div class="score-row" style="margin-top:18px"><div class="name">Ayesha K.</div><div class="pips"><i class="on"></i><i class="on"></i><i></i></div><div class="n disp">11</div></div>
+          <div class="hr"></div>
+          <div class="score-row"><div class="name" style="color:var(--soft)">Hamza R.</div><div class="pips"><i class="on"></i><i></i><i></i></div><div class="n disp" style="color:var(--soft)">9</div></div>
+          <div class="courts">
+            <div><span class="mono">Court 1</span><em>Team Alpha vs Team Bravo</em><b>11–9</b></div>
+            <div><span class="mono">Court 3</span><em>Sara M. vs Bilal H.</em><b>7–5</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AND MORE -->
+    <section class="wrap sec" id="more">
+      <h2 class="disp reveal">And more.</h2>
+      <div class="row first">
+        <div class="tile f-narrow reveal">
+          <h3 class="disp">Sessions</h3>
+          <p>Need one more player? Post a session and approve who joins.</p>
+          <div class="mock" aria-hidden="true">
+            <div class="sess-top"><span>Friday doubles</span><span class="mono">Closes in 25 min</span></div>
+            <div class="sess-sub">Court 2 · 6:30 PM</div>
+            <div class="sess-act"><button type="button" class="b-ok" tabindex="-1">Approve</button><button type="button" class="b-no" tabindex="-1">Decline</button></div>
+          </div>
+        </div>
+        <div class="tile f-narrow reveal">
+          <h3 class="disp">Streaks</h3>
+          <p>Show up, play, repeat. A daily streak keeps you on court.</p>
+          <div class="days" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORGANISERS -->
+    <section class="wrap org" id="organisers">
+      <div class="panel reveal">
+        <div class="panel-copy">
+          <div class="mono k">For organisers</div>
+          <h2 class="disp">Running an event? Skip the spreadsheets.</h2>
+          <p>Sportron already powered Arcadium, the gaming event at SEECS. Set up entries, draw the bracket, score live and put results on the big screen.</p>
+          <a class="btn btn-white" href="/tournament/f796990e-06c8-45e4-b589-51190785c651">See a real tournament →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLOSING -->
+    <section class="wrap closing">
+      <h2 class="disp reveal">Get in the game.</h2>
       <div class="cta reveal">
-        <a class="btn btn-lime" href="https://play.google.com/store/apps/details?id=com.murtazabaig.T3S" rel="noopener">Get it on Google Play</a>
+        <a class="btn btn-accent" href="https://play.google.com/store/apps/details?id=com.murtazabaig.T3S" rel="noopener">Get it on Google Play</a>
         <a class="btn btn-ghost" href="/app">Open web app</a>
       </div>
     </section>
@@ -261,21 +415,34 @@
 
   <footer>
     <div class="wrap foot">
-      <span>© <span id="y">2026</span> Sportron</span>
-      <div class="links">
-        <a href="https://murtaza335.github.io/sportron/PRIVACY_POLICY.html" rel="noopener">Privacy</a>
-        <a href="https://murtaza335.github.io/sportron/TERMS_OF_SERVICE.html" rel="noopener">Terms</a>
-      </div>
+      <small>© <span id="y">2026</span> Sportron</small>
+      <nav aria-label="Legal">
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </nav>
     </div>
   </footer>
 
   <script>
     document.getElementById('y').textContent = new Date().getFullYear();
+
+    // Loop the sports ticker: clone the list once, then let the CSS slide it by half.
+    (function () {
+      var t = document.getElementById('track');
+      if (!t) return;
+      Array.prototype.slice.call(t.children).forEach(function (n) {
+        var c = n.cloneNode(true);
+        c.setAttribute('aria-hidden', 'true');
+        t.appendChild(c);
+      });
+      t.classList.add('run');
+    })();
+
     var els = document.querySelectorAll('.reveal');
     if ('IntersectionObserver' in window) {
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
-      }, { threshold: 0.15 });
+      }, { threshold: 0.12 });
       els.forEach(function (el) { io.observe(el); });
     } else {
       els.forEach(function (el) { el.classList.add('in'); });

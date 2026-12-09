@@ -38,8 +38,8 @@ import {
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { signInWithGoogle } from '@/services/auth';
 
-const TERMS_URL = 'https://murtaza335.github.io/sportron/TERMS_OF_SERVICE.html';
-const PRIVACY_URL = 'https://murtaza335.github.io/sportron/PRIVACY_POLICY.html';
+const TERMS_URL = 'https://sportron.app/terms';
+const PRIVACY_URL = 'https://sportron.app/privacy';
 
 const ICONS: Record<SignInIcon, typeof Users> = {
   users: Users,

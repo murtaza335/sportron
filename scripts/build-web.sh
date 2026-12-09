@@ -10,6 +10,9 @@ npx expo export -p web
 mv dist/index.html dist/app.html
 # The landing page becomes the real "/".
 cp landing/index.html dist/index.html
+# Legal pages: /privacy and /terms (privacy.html is generated from PRIVACY_POLICY.md by scripts/build-legal.py).
+cp landing/privacy.html dist/privacy.html
+cp landing/terms.html dist/terms.html
 
 cp vercel.json dist/vercel.json
 cp "dist/+not-found.html" dist/404.html

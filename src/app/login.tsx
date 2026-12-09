@@ -97,13 +97,13 @@ export default function LoginScreen() {
                 By continuing, you agree to our{' '}
               </Text>
               <TouchableOpacity
-                onPress={() => Linking.openURL('https://murtaza335.github.io/sportron/TERMS_OF_SERVICE.html')}
+                onPress={() => Linking.openURL('https://sportron.app/terms')}
               >
                 <Text style={styles.linkText}>Terms of Service</Text>
               </TouchableOpacity>
               <Text style={styles.footnoteText}> and </Text>
               <TouchableOpacity
-                onPress={() => Linking.openURL('https://murtaza335.github.io/sportron/PRIVACY_POLICY.html')}
+                onPress={() => Linking.openURL('https://sportron.app/privacy')}
               >
                 <Text style={styles.linkText}>Privacy Policy</Text>
               </TouchableOpacity>
