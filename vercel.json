@@ -131,6 +131,14 @@
       ]
     },
     {
+      "source": "/(app|_sitemap|login|onboarding|settings|score|chat|add-match|create-community|create-session)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/(organize|auth)/:path*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
       "source": "/sw.js",
       "headers": [
         {

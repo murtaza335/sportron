@@ -3,18 +3,88 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Sportron — The all-in-one sports app</title>
-  <meta name="description" content="Sportron is the all-in-one sports app: tournaments, communities, chats and live scoring for every sport you play. Free on Android and the web." />
+  <title>Sportron — Sports Tournament, Community &amp; Live Scoring App</title>
+  <meta name="description" content="Sportron is a free sports app to run tournaments, build sports communities, chat with players and score matches live. Table tennis, badminton, tennis, football, cricket and more. Android and web." />
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
   <link rel="canonical" href="https://sportron.app/" />
   <meta name="theme-color" content="#050b14" />
+  <meta name="application-name" content="Sportron" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Sportron" />
-  <meta property="og:title" content="Sportron — The all-in-one sports app" />
-  <meta property="og:description" content="Tournaments, communities, chats and live scoring in one app." />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Sportron — Sports Tournament, Community &amp; Live Scoring App" />
+  <meta property="og:description" content="Run tournaments, join sports communities, chat and score matches live. Free on Android and the web." />
   <meta property="og:url" content="https://sportron.app/" />
-  <meta property="og:image" content="https://sportron.app/icon-512.png" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://sportron.app/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Sportron, the all-in-one sports app, with a live table tennis scoreboard" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sportron — Sports Tournament, Community &amp; Live Scoring App" />
+  <meta name="twitter:description" content="Run tournaments, join sports communities, chat and score matches live. Free on Android and the web." />
+  <meta name="twitter:image" content="https://sportron.app/og-image.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://sportron.app/#org",
+        "name": "Sportron",
+        "url": "https://sportron.app/",
+        "logo": "https://sportron.app/icon-512.png"
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://sportron.app/#website",
+        "url": "https://sportron.app/",
+        "name": "Sportron",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://sportron.app/#org" }
+      },
+      {
+        "@type": "MobileApplication",
+        "@id": "https://sportron.app/#app",
+        "name": "Sportron",
+        "url": "https://sportron.app/",
+        "description": "Run sports tournaments, build communities, chat with players and score matches live.",
+        "applicationCategory": "SportsApplication",
+        "operatingSystem": "Android, Web",
+        "downloadUrl": "https://play.google.com/store/apps/details?id=com.murtazabaig.T3S",
+        "image": "https://sportron.app/og-image.png",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "publisher": { "@id": "https://sportron.app/#org" }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which sports does Sportron support?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Table tennis, badminton, tennis, squash, pickleball, football, cricket, volleyball, handball, basketball and more. Each community and tournament module is built around one sport." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I run a tournament with Sportron?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Set up entries, draw single or double elimination brackets, round-robin leagues or groups plus knockout, score matches live and show results on a big screen." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Sportron free?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Sportron is free on Android (Google Play) and in the web app." }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I find people to play with?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Post a session when you need one more player, or join a public sports community near you. Session creators approve who joins, and every session has its own chat." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
@@ -207,6 +277,11 @@
     .courts b { flex: none; font-family: var(--display); font-weight: 900; font-size: 20px; color: var(--green); }
 
     /* closing + footer */
+    .faq { padding-top: 130px; }
+    .faq-list { margin-top: 36px; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+    .faq details { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; }
+    .faq summary { cursor: pointer; font-weight: 600; font-size: 17px; color: var(--ink); }
+    .faq details p { margin-top: 12px; font-size: 15px; color: var(--muted); }
     .closing { padding-top: 190px; padding-bottom: 150px; text-align: center; }
     .closing h2 { margin: 0 auto; max-width: 900px; font-size: clamp(38px, 6.4vw, 80px); line-height: 1; }
     .closing .cta { justify-content: center; margin-top: 34px; }
@@ -256,7 +331,7 @@
       <div class="wrap hero-in">
         <div class="hero-copy">
           <h1 class="disp">All<br />in one<br /><span class="grad-text">app.</span></h1>
-          <p class="sub">Tournaments, communities, chats and live scoring for every sport you play. One app, one place.</p>
+          <p class="sub">Sportron is the sports app for tournaments, communities, chats and live scoring. Table tennis, badminton, tennis, football, cricket and more, all in one place.</p>
           <div class="cta">
             <a class="btn btn-accent" href="https://play.google.com/store/apps/details?id=com.murtazabaig.T3S" rel="noopener">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.2v17.6c0 .6.7 1 1.2.6L20 12 6.2 2.6C5.7 2.2 5 2.6 5 3.2z"/></svg>
@@ -400,6 +475,17 @@
           <p>Sportron already powered Arcadium, the gaming event at SEECS. Set up entries, draw the bracket, score live and put results on the big screen.</p>
           <a class="btn btn-white" href="/tournament/f796990e-06c8-45e4-b589-51190785c651">See a real tournament →</a>
         </div>
+      </div>
+    </section>
+
+    <!-- FAQ (mirrors the FAQPage JSON-LD in <head>; keep both in sync) -->
+    <section class="wrap faq" id="faq">
+      <h2 class="disp reveal">Questions, answered.</h2>
+      <div class="faq-list reveal">
+        <details><summary>Which sports does Sportron support?</summary><p>Table tennis, badminton, tennis, squash, pickleball, football, cricket, volleyball, handball, basketball and more. Each community and tournament module is built around one sport.</p></details>
+        <details><summary>Can I run a tournament with Sportron?</summary><p>Yes. Set up entries, draw single or double elimination brackets, round-robin leagues or groups plus knockout, score matches live and show results on a big screen.</p></details>
+        <details><summary>Is Sportron free?</summary><p>Yes. Sportron is free on Android (Google Play) and in the web app.</p></details>
+        <details><summary>How do I find people to play with?</summary><p>Post a session when you need one more player, or join a public sports community near you. Session creators approve who joins, and every session has its own chat.</p></details>
       </div>
     </section>
 

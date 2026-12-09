@@ -26,7 +26,11 @@ export default function Root({ children }: PropsWithChildren) {
         <meta property="og:site_name" content="Sportron" />
         <meta property="og:title" content="Sportron" />
         <meta property="og:description" content="Organise pick-up sports, track matches and join tournaments with your communities." />
-        <meta property="og:image" content="/icon-512.png" />
+        <meta property="og:image" content="https://sportron.app/og-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content="https://sportron.app/og-image.png" />
 
         {/* beforeinstallprompt fires before React mounts: stash it for <InstallPrompt /> */}
         <script
