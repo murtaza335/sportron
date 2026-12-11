@@ -104,8 +104,8 @@ body.idle { cursor: none; }
 .board-note { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); background: var(--warn); color: #111; font-weight: 800; font-size: clamp(11px, 1.8vh, 22px); padding: 2px 12px; border-radius: 999px; white-space: nowrap; }
 
 /* Permanent Sportron mark */
-.mark { display: inline-flex; align-items: center; gap: 0.35em; font-weight: 900; letter-spacing: 0.04em; font-size: clamp(11px, 2vh, 24px); color: var(--text); opacity: 0.85; white-space: nowrap; }
-.mark i { display: inline-block; width: 0.75em; height: 0.75em; border-radius: 50%; background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); }
+.mark { display: inline-flex; align-items: center; gap: 0.35em; font-weight: 900; letter-spacing: 0.04em; font-size: clamp(11px, 2vh, 24px); color: var(--text); white-space: nowrap; }
+.mark img { display: block; width: 1.9em; height: 1.9em; }
 .mark-corner { position: fixed; right: 1.5vw; bottom: 1.5vh; }
 .waiting h1 { font-size: clamp(40px, 12vh, 140px); }
 .waiting-brand .mark { font-size: clamp(20px, 5vh, 56px); }

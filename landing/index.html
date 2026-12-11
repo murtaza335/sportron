@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sportron — Sports Tournament, Community &amp; Live Scoring App</title>
+  <meta name="description" content="Sportron is a free sports app to run tournaments, build sports communities, chat with players and score matches live. Table tennis, badminton, tennis, football, cricket and more. Android and web." />
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
+  <link rel="canonical" href="https://sportron.app/" />
+  <meta name="theme-color" content="#050b14" />
+  <meta name="application-name" content="Sportron" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Sportron" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:title" content="Sportron — Sports Tournament, Community &amp; Live Scoring App" />
+  <meta property="og:description" content="Run tournaments, join sports communities, chat and score matches live. Free on Android and the web." />
+  <meta property="og:url" content="https://sportron.app/" />
+  <meta property="og:image" content="https://sportron.app/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Sportron, the all-in-one sports app, with a live table tennis scoreboard" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sportron — Sports Tournament, Community &amp; Live Scoring App" />
+  <meta name="twitter:description" content="Run tournaments, join sports communities, chat and score matches live. Free on Android and the web." />
+  <meta name="twitter:image" content="https://sportron.app/og-image.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://sportron.app/#org",
+        "name": "Sportron",
+        "url": "https://sportron.app/",
+        "logo": "https://sportron.app/icon-512.png"
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://sportron.app/#website",
+        "url": "https://sportron.app/",
+        "name": "Sportron",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://sportron.app/#org" }
+      },
+      {
+        "@type": "MobileApplication",
+        "@id": "https://sportron.app/#app",
+        "name": "Sportron",
+        "url": "https://sportron.app/",
+        "description": "Run sports tournaments, build communities, chat with players and score matches live.",
+        "applicationCategory": "SportsApplication",
+        "operatingSystem": "Android, Web",
+        "downloadUrl": "https://play.google.com/store/apps/details?id=com.murtazabaig.T3S",
+        "image": "https://sportron.app/og-image.png",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "publisher": { "@id": "https://sportron.app/#org" }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which sports does Sportron support?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Table tennis, badminton, tennis, squash, pickleball, football, cricket, volleyball, handball, basketball and more. Each community and tournament module is built around one sport." }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I run a tournament with Sportron?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Set up entries, draw single or double elimination brackets, round-robin leagues or groups plus knockout, score matches live and show results on a big screen." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Sportron free?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. Sportron is free on Android (Google Play) and in the web app." }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I find people to play with?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Post a session when you need one more player, or join a public sports community near you. Session creators approve who joins, and every session has its own chat." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+  <!-- Returning web-app users (the app sets this cookie) go straight back into the app.
+       Add ?landing to the URL to look at this page anyway. -->
+  <script>
+    (function () {
+      try {
+        if (/(^|; )sportron_app=1/.test(document.cookie) && !/[?&]landing\b/.test(location.search)) {
+          document.documentElement.style.visibility = 'hidden';
+          location.replace('/app' + location.search + location.hash);
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&family=Unbounded:wght@700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      /* Palette sampled from the Sportron logo: deep blue -> teal -> green */
+      --bg: #050b14;
+      --card: #0b1521;
+      --card-2: #11202f;
+      --ink: #f3f7fb;
+      --soft: #c9d6e6;
+      --muted: #8a9bb0;
+      --line: rgba(255, 255, 255, 0.1);
+      --blue: #2e9bff;
+      --teal: #2e9bff;
+      --green: #2e9bff;
+      --band: #2e9bff;
+      --on-accent: #04121f;
+      --grad: #2e9bff;
+      --grad-light: #2e9bff;
+      --display: 'Unbounded', 'Arial Black', system-ui, sans-serif;
+      --mono: 'Space Mono', ui-monospace, monospace;
+      --body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { font-family: var(--body); background: var(--bg); color: var(--ink); line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    a { color: inherit; text-decoration: none; }
+    img, svg { display: block; }
+    .wrap { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 24px; }
+    .mono { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+    .disp { font-family: var(--display); text-transform: uppercase; letter-spacing: -0.02em; }
+    .grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+    .grad-text-light { background: var(--grad-light); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+
+    /* buttons */
+    .btn { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; padding: 15px 26px; border-radius: 999px; transition: transform 0.18s ease; }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-accent { background: var(--grad-light); color: var(--on-accent); box-shadow: 0 0 36px rgba(46, 155, 255, 0.35); }
+    .btn-ghost { border: 1px solid rgba(255, 255, 255, 0.25); }
+    .btn-ghost:hover { border-color: var(--ink); }
+    .btn-white { background: #04121f; color: #fff; }
+
+    /* nav */
+    .nav { position: sticky; top: 0; z-index: 10; background: rgba(5, 11, 20, 0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .nav-in { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 900; font-size: 15px; letter-spacing: 0.04em; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    .nav-links { display: flex; align-items: center; gap: 26px; font-size: 14px; font-weight: 500; color: var(--muted); }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-links .pill { color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.25); padding: 8px 18px; border-radius: 999px; }
+    .nav-links .pill:hover { border-color: var(--teal); }
+
+    /* hero */
+    .hero { position: relative; overflow: hidden; }
+    .hero-in { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 48px; padding-top: 96px; padding-bottom: 60px; }
+    .hero-copy { flex: 1 1 520px; min-width: 0; }
+    .chip { display: inline-flex; align-items: center; gap: 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; padding: 7px 14px; color: var(--soft); }
+    .chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+    h1 { margin-top: 26px; font-weight: 900; font-size: clamp(46px, 7vw, 96px); line-height: 0.98; }
+    .sub { margin-top: 30px; max-width: 470px; font-size: 19px; color: var(--soft); }
+    .cta { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 14px; }
+    .meta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 8px 22px; }
+
+    /* scoreboard collage */
+    .collage { flex: 1 1 440px; min-width: 0; }
+    .spark { position: absolute; top: -6px; left: 2%; width: 64px; height: 64px; animation: spin 16s linear infinite; }
+    .tile { background: var(--card); border-radius: 24px; padding: 36px; min-width: 0; }
+    .peek { position: absolute; top: 28px; right: 0; width: 68%; padding: 18px; transform: rotate(4deg); animation: floatr 8s ease-in-out infinite; }
+    .peek .rows { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500; }
+    .peek .rows div { display: flex; justify-content: space-between; background: var(--card-2); border-radius: 10px; padding: 10px 12px; }
+    .peek .rows b { font-family: var(--display); font-size: 14px; }
+    .board { border-color: rgba(46, 155, 255, 0.4); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); animation: float 7s ease-in-out -2s infinite; }
+    .board-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .live { display: inline-flex; align-items: center; gap: 8px; color: var(--green); }
+    .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.6s ease-in-out infinite; }
+    .score-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .score-row .name { font-size: 18px; font-weight: 600; }
+    .score-row .n { font-weight: 900; font-size: 60px; line-height: 1; }
+    .pips { display: flex; gap: 6px; }
+    .pips i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--muted); }
+    .pips i.on { background: var(--green); border-color: var(--green); }
+    .hr { height: 14px; }
+    .games { margin-top: 18px; display: flex; align-items: center; gap: 14px; }
+    .games div { flex: 1; display: flex; gap: 4px; }
+    .games div span { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); }
+    .games div span.won { background: var(--green); }
+    .games div span.now { background: var(--teal); }
+    .toast { position: absolute; bottom: 0; right: 0; width: 72%; padding: 16px 18px; display: flex; align-items: center; gap: 14px; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5); }
+    .toast .ico { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--grad-light); display: grid; place-items: center; }
+    .toast b { display: block; font-size: 14px; font-weight: 600; }
+    .toast span { font-size: 13px; color: var(--muted); }
+
+    /* ticker */
+    .ticker { padding: 22px 0; overflow: hidden; }
+    .track { display: flex; gap: 44px; width: max-content; }
+    .track.run { animation: tick 45s linear infinite; }
+    .track .it { display: flex; align-items: center; gap: 44px; flex: none; }
+    .track .it span { font-weight: 700; font-size: 26px; color: #dbe5f1; white-space: nowrap; }
+
+    /* features */
+    .features { padding-top: 110px; padding-bottom: 40px; }
+    .eyebrow { color: var(--green); font-weight: 700; }
+    h2 { margin-top: 14px; max-width: 720px; font-weight: 900; font-size: clamp(32px, 4.6vw, 56px); line-height: 1.02; }
+    .row { display: flex; flex-wrap: wrap; gap: 16px; }
+    .row.first { margin-top: 52px; }
+    .row + .row { margin-top: 16px; }
+    .f-wide { flex: 2 1 560px; display: flex; flex-wrap: wrap; gap: 28px; align-items: center; }
+    .f-narrow { flex: 1 1 300px; }
+    .f-copy { flex: 1 1 240px; min-width: 0; }
+    .num { color: var(--teal); font-weight: 700; }
+    .tile h3 { margin-top: 36px; font-weight: 700; font-size: 20px; letter-spacing: -0.01em; }
+    .tile p { margin-top: 10px; font-size: 15px; color: var(--muted); }
+    .f-narrow p { margin-bottom: 18px; }
+    .mock { background: var(--card-2); border-radius: 18px; padding: 18px; }
+    .f-wide .mock { flex: 1 1 260px; min-width: 0; }
+    .mock-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; font-size: 15px; }
+    .tag { border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 999px; padding: 3px 10px; }
+    .lb { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .lb div { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+    .av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+    .lb em { flex: none; width: 64px; font-style: normal; }
+    .bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); }
+    .bar i { display: block; height: 8px; border-radius: 4px; background: var(--grad-light); }
+    .sess-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+    .sess-sub { margin-top: 4px; font-size: 13px; color: var(--muted); }
+    .sess-act { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .sess-act button { font: 600 13px var(--body); min-height: 44px; padding: 10px 18px; border-radius: 999px; cursor: default; }
+    .b-ok { border: 0; background: var(--grad-light); color: var(--on-accent); }
+    .b-no { background: transparent; color: var(--ink); border: 1px solid rgba(255, 255, 255, 0.25); }
+    .streak-top { display: flex; align-items: center; gap: 12px; }
+    .days { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .days i { width: 18px; height: 18px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); }
+    .days i.on { background: linear-gradient(135deg, var(--teal), var(--green)); }
+    .bracket-svg { flex: 1 1 300px; min-width: 0; max-width: 100%; height: auto; }
+
+
+    /* sections */
+    .sec { padding-top: 150px; padding-bottom: 20px; }
+    .split { display: flex; flex-wrap: wrap; align-items: center; gap: 80px; }
+    .split.flip { flex-direction: row-reverse; }
+    .split .copy { flex: 1 1 380px; min-width: 0; }
+    .split .vis { flex: 1 1 380px; min-width: 0; }
+    .copy p { margin-top: 28px; max-width: 480px; font-size: 18px; color: var(--soft); }
+    .pts { margin-top: 22px; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 15px; font-weight: 500; }
+    .pts li { padding-left: 22px; position: relative; }
+    .pts li::before { content: ''; position: absolute; left: 0; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--teal); }
+    .msgs { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+    .msg { align-self: flex-start; max-width: 85%; background: var(--card); border-radius: 14px; padding: 10px 14px; }
+    .msg b { display: block; font-size: 12px; color: var(--soft); margin-bottom: 2px; }
+    .msg.me { align-self: flex-end; background: var(--teal); color: #04121f; }
+    .sec .row.first { margin-top: 40px; }
+    .sec .f-narrow .mock, .sec .f-narrow .days { margin-top: 4px; }
+
+    /* organisers */
+    .org { padding-top: 150px; }
+    .panel { background: var(--band); border-radius: 40px; padding: clamp(28px, 5vw, 72px); display: flex; flex-wrap: wrap; gap: 48px; align-items: center; }
+    .panel-copy { flex: 1 1 440px; min-width: 0; }
+    .panel .mono.k { color: #04121f; opacity: 0.8; font-weight: 700; }
+    .panel h2 { color: #04121f; font-size: clamp(30px, 4.4vw, 54px); }
+    .panel p { margin-top: 24px; max-width: 500px; font-size: 18px; font-weight: 500; color: #04121f; }
+    .chips { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 10px; }
+    .chips span { border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 999px; padding: 7px 15px; font-size: 14px; font-weight: 600; color: #fff; }
+    .panel .btn { margin-top: 34px; }
+    .proj { flex: 1 1 320px; min-width: 0; background: var(--bg); border-radius: 26px; padding: 22px; }
+    .proj-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .courts { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .courts div { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 14px; padding: 14px 16px; }
+    .courts .mono { flex: none; width: 58px; }
+    .courts em { flex: 1; min-width: 0; font-style: normal; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .courts b { flex: none; font-family: var(--display); font-weight: 900; font-size: 20px; color: var(--green); }
+
+    /* closing + footer */
+    .faq { padding-top: 130px; }
+    .faq-list { margin-top: 36px; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+    .faq details { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; }
+    .faq summary { cursor: pointer; font-weight: 600; font-size: 17px; color: var(--ink); }
+    .faq details p { margin-top: 12px; font-size: 15px; color: var(--muted); }
+    .closing { padding-top: 190px; padding-bottom: 150px; text-align: center; }
+    .closing h2 { margin: 0 auto; max-width: 900px; font-size: clamp(38px, 6.4vw, 80px); line-height: 1; }
+    .closing .cta { justify-content: center; margin-top: 34px; }
+        .foot { padding-top: 28px; padding-bottom: 40px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 28px; font-size: 13px; color: var(--muted); }
+    .foot nav { display: flex; gap: 24px; }
+    .foot a:hover { color: var(--ink); }
+
+    /* motion */
+    @keyframes tick { to { transform: translateX(-50%); } }
+    @keyframes float { 50% { transform: translateY(-10px); } }
+    @keyframes floatr { 50% { transform: rotate(4deg) translateY(-10px); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes pulse { 50% { opacity: 0.25; } }
+    .reveal { opacity: 0; transform: translateY(22px); transition: opacity 0.7s ease, transform 0.7s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
+      html { scroll-behavior: auto; }
+    }
+
+    @media (max-width: 640px) {
+      .nav-links a:not(.pill) { display: none; }
+      .features { padding-top: 80px; }
+      .closing { padding-top: 90px; padding-bottom: 80px; }
+      .score-row .n { font-size: 48px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="/?landing"><img src="/icon-192.png" alt="" width="30" height="30" />SPORTRON</a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#tournaments">Tournaments</a>
+        <a href="#communities">Communities</a>
+        <a href="#chats">Chats</a>
+        <a href="#live">Live scoring</a>
+        <a class="pill" href="/app">Open web app</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <h1 class="disp">All<br />in one<br /><span class="grad-text">app.</span></h1>
+          <p class="sub">Sportron is the sports app for tournaments, communities, chats and live scoring. Table tennis, badminton, tennis, football, cricket and more, all in one place.</p>
+          <div class="cta">
+            <a class="btn btn-accent" href="https://play.google.com/store/apps/details?id=com.murtazabaig.T3S" rel="noopener">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3.2v17.6c0 .6.7 1 1.2.6L20 12 6.2 2.6C5.7 2.2 5 2.6 5 3.2z"/></svg>
+              Get it on Google Play
+            </a>
+            <a class="btn btn-ghost" href="/app">Open web app</a>
+          </div>
+        </div>
+
+        <div class="collage" aria-hidden="true">
+
+          <div class="tile board">
+            <div class="board-head"><span class="mono">Table tennis · Court 2</span><span class="mono live"><i></i>Live</span></div>
+            <div class="score-row" style="margin-top:18px">
+              <div class="name">Ayesha K.</div>
+              <div class="pips"><i class="on"></i><i class="on"></i><i></i></div>
+              <div class="n disp grad-text-light">11</div>
+            </div>
+            <div class="hr"></div>
+            <div class="score-row">
+              <div class="name" style="color:var(--soft)">Hamza R.</div>
+              <div class="pips"><i class="on"></i><i></i><i></i></div>
+              <div class="n disp" style="color:var(--soft)">9</div>
+            </div>
+            <div class="games"><span class="mono">Game 3 · Best of 5</span><div><span class="won"></span><span class="won"></span><span class="now"></span><span></span><span></span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOURNAMENTS -->
+    <section class="wrap sec" id="tournaments">
+      <div class="split">
+        <div class="copy reveal">
+          <div class="mono eyebrow">Tournaments</div>
+          <h2 class="disp">Brackets, leagues and groups.</h2>
+          <p>Run single or double elimination, round-robin leagues, or groups plus knockout. Follow draws, schedules, standings and results live from your phone.</p>
+        </div>
+        <div class="tile vis reveal" aria-hidden="true">
+          <svg class="bracket-svg" viewBox="0 0 440 246" fill="none" stroke="#8a9bb0" stroke-width="2">
+            <path d="M120 28H140V78M120 78H140M140 53H160M120 168H140V218M120 218H140M140 193H160M280 53H300V193M280 193H300M300 123H320"/>
+            <g fill="#11202f" stroke="rgba(255,255,255,.2)" stroke-width="1"><rect x="0" y="10" width="120" height="36" rx="8"/><rect x="0" y="60" width="120" height="36" rx="8"/><rect x="0" y="150" width="120" height="36" rx="8"/><rect x="0" y="200" width="120" height="36" rx="8"/><rect x="160" y="35" width="120" height="36" rx="8"/><rect x="160" y="175" width="120" height="36" rx="8"/></g>
+            <rect x="320" y="105" width="120" height="36" rx="8" fill="#2e9bff" stroke="none"/>
+            <g fill="#f3f7fb" stroke="none" font-family="Inter,sans-serif" font-size="13" font-weight="500"><text x="14" y="33">Sara</text><text x="14" y="83">Bilal</text><text x="14" y="173">Ayesha</text><text x="14" y="223">Hamza</text><text x="174" y="58">Sara</text><text x="174" y="198">Ayesha</text></g>
+            <text x="334" y="128" fill="#04121f" stroke="none" font-family="Inter,sans-serif" font-size="13" font-weight="600">Champion</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMMUNITIES -->
+    <section class="wrap sec" id="communities">
+      <div class="split flip">
+        <div class="copy reveal">
+          <div class="mono eyebrow">Communities</div>
+          <h2 class="disp">A home for your club, campus or office.</h2>
+          <p>Create a public or private community for one sport. Share posts and photos, record matches, and climb the leaderboard together.</p>
+        </div>
+        <div class="tile vis reveal" aria-hidden="true">
+          <div class="mock">
+            <div class="mock-head"><span>Campus Table Tennis</span></div>
+            <div class="lb">
+              <div><span class="av" style="background:#2e9bff;color:#04121f">A</span><em>Ayesha</em><span class="bar"><i style="width:88%"></i></span></div>
+              <div><span class="av" style="background:#2e9bff;color:#04121f">H</span><em>Hamza</em><span class="bar"><i style="width:64%"></i></span></div>
+              <div><span class="av" style="background:#2e9bff;color:#04121f">S</span><em>Sara</em><span class="bar"><i style="width:46%"></i></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHATS -->
+    <section class="wrap sec" id="chats">
+      <div class="split">
+        <div class="copy reveal">
+          <div class="mono eyebrow">Chats</div>
+          <h2 class="disp">Talk to your people, in the same app.</h2>
+          <p>Every community and every session has its own live chat. Reply to a message, see unread counts, and get a push when someone needs you.</p>
+        </div>
+        <div class="tile vis reveal" aria-hidden="true">
+          <div class="mock chat">
+            <div class="mock-head"><span>Friday doubles</span></div>
+            <div class="msgs">
+              <div class="msg"><b>Hamza</b>Court 2 is booked, who's in?</div>
+              <div class="msg me">I'm in. Bringing spare balls.</div>
+              <div class="msg"><b>Sara</b>See you at 6:30!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE SCORING -->
+    <section class="wrap sec" id="live">
+      <div class="split flip">
+        <div class="copy reveal">
+          <div class="mono eyebrow">Live scoring</div>
+          <h2 class="disp">Score every point. Everyone follows live.</h2>
+          <p>Referees score point by point, even with a weak connection. Players and spectators follow in the app, and the big screen shows every court at once.</p>
+        </div>
+        <div class="tile vis reveal" aria-hidden="true">
+          <div class="board-head"><span class="mono">Table tennis · Court 2</span><span class="mono live"><i></i>Live</span></div>
+          <div class="score-row" style="margin-top:18px"><div class="name">Ayesha K.</div><div class="pips"><i class="on"></i><i class="on"></i><i></i></div><div class="n disp">11</div></div>
+          <div class="hr"></div>
+          <div class="score-row"><div class="name" style="color:var(--soft)">Hamza R.</div><div class="pips"><i class="on"></i><i></i><i></i></div><div class="n disp" style="color:var(--soft)">9</div></div>
+          <div class="courts">
+            <div><span class="mono">Court 1</span><em>Team Alpha vs Team Bravo</em><b>11–9</b></div>
+            <div><span class="mono">Court 3</span><em>Sara M. vs Bilal H.</em><b>7–5</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AND MORE -->
+    <section class="wrap sec" id="more">
+      <h2 class="disp reveal">And more.</h2>
+      <div class="row first">
+        <div class="tile f-narrow reveal">
+          <h3 class="disp">Sessions</h3>
+          <p>Need one more player? Post a session and approve who joins.</p>
+          <div class="mock" aria-hidden="true">
+            <div class="sess-top"><span>Friday doubles</span><span class="mono">Closes in 25 min</span></div>
+            <div class="sess-sub">Court 2 · 6:30 PM</div>
+            <div class="sess-act"><button type="button" class="b-ok" tabindex="-1">Approve</button><button type="button" class="b-no" tabindex="-1">Decline</button></div>
+          </div>
+        </div>
+        <div class="tile f-narrow reveal">
+          <h3 class="disp">Streaks</h3>
+          <p>Show up, play, repeat. A daily streak keeps you on court.</p>
+          <div class="days" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORGANISERS -->
+    <section class="wrap org" id="organisers">
+      <div class="panel reveal">
+        <div class="panel-copy">
+          <div class="mono k">For organisers</div>
+          <h2 class="disp">Running an event? Skip the spreadsheets.</h2>
+          <p>Sportron already powered Arcadium, the gaming event at SEECS. Set up entries, draw the bracket, score live and put results on the big screen.</p>
+          <a class="btn btn-white" href="/tournament/f796990e-06c8-45e4-b589-51190785c651">See a real tournament →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ (mirrors the FAQPage JSON-LD in <head>; keep both in sync) -->
+    <section class="wrap faq" id="faq">
+      <h2 class="disp reveal">Questions, answered.</h2>
+      <div class="faq-list reveal">
+        <details><summary>Which sports does Sportron support?</summary><p>Table tennis, badminton, tennis, squash, pickleball, football, cricket, volleyball, handball, basketball and more. Each community and tournament module is built around one sport.</p></details>
+        <details><summary>Can I run a tournament with Sportron?</summary><p>Yes. Set up entries, draw single or double elimination brackets, round-robin leagues or groups plus knockout, score matches live and show results on a big screen.</p></details>
+        <details><summary>Is Sportron free?</summary><p>Yes. Sportron is free on Android (Google Play) and in the web app.</p></details>
+        <details><summary>How do I find people to play with?</summary><p>Post a session when you need one more player, or join a public sports community near you. Session creators approve who joins, and every session has its own chat.</p></details>
+      </div>
+    </section>
+
+    <!-- CLOSING -->
+    <section class="wrap closing">
+      <h2 class="disp reveal">Get in the game.</h2>
+      <div class="cta reveal">
+        <a class="btn btn-accent" href="https://play.google.com/store/apps/details?id=com.murtazabaig.T3S" rel="noopener">Get it on Google Play</a>
+        <a class="btn btn-ghost" href="/app">Open web app</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <small>© <span id="y">2026</span> Sportron</small>
+      <nav aria-label="Legal">
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('y').textContent = new Date().getFullYear();
+
+    // Loop the sports ticker: clone the list once, then let the CSS slide it by half.
+    (function () {
+      var t = document.getElementById('track');
+      if (!t) return;
+      Array.prototype.slice.call(t.children).forEach(function (n) {
+        var c = n.cloneNode(true);
+        c.setAttribute('aria-hidden', 'true');
+        t.appendChild(c);
+      });
+      t.classList.add('run');
+    })();
+
+    var els = document.querySelectorAll('.reveal');
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+      }, { threshold: 0.12 });
+      els.forEach(function (el) { io.observe(el); });
+    } else {
+      els.forEach(function (el) { el.classList.add('in'); });
+    }
+  </script>
+</body>
+</html>

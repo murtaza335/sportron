@@ -2,6 +2,16 @@
   "cleanUrls": true,
   "redirects": [
     {
+      "source": "/PRIVACY_POLICY",
+      "destination": "/privacy",
+      "permanent": true
+    },
+    {
+      "source": "/TERMS_OF_SERVICE",
+      "destination": "/terms",
+      "permanent": true
+    },
+    {
       "source": "/tournament",
       "destination": "/tournaments",
       "permanent": false
@@ -119,6 +129,14 @@
           "value": "camera=(), microphone=(), geolocation=(), payment=()"
         }
       ]
+    },
+    {
+      "source": "/(app|_sitemap|login|onboarding|settings|score|chat|add-match|create-community|create-session)",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+    },
+    {
+      "source": "/(organize|auth)/:path*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
       "source": "/sw.js",

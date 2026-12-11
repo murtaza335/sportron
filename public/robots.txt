@@ -1,0 +1,7 @@
+# Sportron — https://sportron.app
+# Account-only screens are kept out of search with noindex (X-Robots-Tag / meta), not Disallow:
+# a Disallow would stop crawlers from ever seeing the noindex.
+User-agent: *
+Allow: /
+
+Sitemap: https://sportron.app/sitemap.xml

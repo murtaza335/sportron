@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0c0b">
+<title>Arcadium Wrapped</title>
+<meta name="description" content="FC 27 and Tekken 8 at Arcadium, wrapped. Powered by Sportron.">
+<meta property="og:title" content="Arcadium Wrapped">
+<meta property="og:description" content="FC 27 and Tekken 8 at Arcadium, wrapped. Powered by Sportron.">
+<meta property="og:image" content="https://res.cloudinary.com/durv0rf9u/image/upload/v1796746418/lhgpwxq1ufvaa9xzpwbs.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700&display=swap">
+<style>
+/* Every card is drawn on one 1080x1920 canvas, so a saved image is exactly what is on screen. */
+html,body{margin:0;height:100%;overflow:hidden;background:#0e0c0b;-webkit-tap-highlight-color:transparent;font-family:Inter,system-ui,sans-serif}
+body{display:flex;align-items:center;justify-content:center;transition:background .3s}
+#stage{position:relative;width:min(100vw,calc(100dvh * 9 / 16));aspect-ratio:9/16;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{display:block;width:100%;height:100%}
+#bars{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:4px;pointer-events:none;mix-blend-mode:difference}
+#bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+#bars b{display:block;height:100%;width:0;background:#fff}
+.nav{position:absolute;top:0;bottom:0;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+#prev{left:0;width:32%}#next{right:0;width:68%}
+#actions{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px}
+#actions button{font:700 14px Inter,system-ui,sans-serif;padding:11px 18px;border-radius:999px;border:0;background:#0e0c0b;color:#f1ebdf;box-shadow:0 0 0 1.5px rgba(241,235,223,.55);cursor:pointer}
+button:focus-visible{outline:3px solid #ffd23f;outline-offset:-3px}
+#sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="1080" height="1920" aria-hidden="true"></canvas>
+  <div id="bars" aria-hidden="true"></div>
+  <button class="nav" id="prev" type="button" aria-label="Previous card"></button>
+  <button class="nav" id="next" type="button" aria-label="Next card"></button>
+  <div id="actions">
+    <button id="save" type="button">Save this card</button>
+    <button id="again" type="button" hidden>Watch again</button>
+  </div>
+  <div id="sr" aria-live="polite"></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+// Source: Sportron results for Arcadium, 9 Dec 2026. Byes and walkovers are not counted as matches played.
+var INK='#0e0c0b', RED='#b8070f', PAPER='#ece6da', GOLD='#ffd23f';
+var W=1080, H=1920, M=90;
+var canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var g, T; // current context and seconds since the card appeared
+
+function ease(p){p=Math.max(0,Math.min(1,p));return 1-Math.pow(1-p,3)}
+function anim(step){return ease((T-step*0.16)/0.55)}
+function font(px,body,weight){g.font=(body?(weight||500)+' ':'400 ')+px+'px '+(body?'Inter, system-ui, sans-serif':'Anton, Impact, sans-serif')}
+function layer(step,fn){var p=anim(step);if(p<=0)return;g.save();g.globalAlpha=p;g.translate(0,(1-p)*60);fn(p);g.restore()}
+
+// Big condensed display line, shrunk to fit the width.
+function big(text,y,size,color,step,x,maxW){
+  layer(step,function(){
+    var s=size;font(s);var w=g.measureText(text).width,max=maxW||W-2*M;
+    if(w>max){s=s*max/w;font(s)}
+    g.fillStyle=color;g.textBaseline='alphabetic';g.fillText(text,x==null?M:x,y);
+  });
+}
+function para(text,y,color,step,size){
+  layer(step,function(){
+    size=size||48;font(size,true);g.fillStyle=color;
+    var line='',ly=y;
+    text.split(' ').forEach(function(word){
+      var test=line?line+' '+word:word;
+      if(g.measureText(test).width>W-2*M&&line){g.fillText(line,M,ly);line=word;ly+=size*1.4}else line=test;
+    });
+    g.fillText(line,M,ly);
+  });
+}
+function kicker(text,color){
+  layer(0,function(){font(34,true,700);g.fillStyle=color;g.letterSpacing='6px';g.fillText(text.toUpperCase(),M,190);g.letterSpacing='0px'});
+}
+function count(n){return String(Math.round(n*anim(1)))}
+function footer(color){
+  g.save();g.globalAlpha=.65;font(30,true,700);g.fillStyle=color;g.letterSpacing='4px';
+  g.textAlign='center';g.fillText('ARCADIUM  ·  POWERED BY SPORTRON',W/2,1750);g.restore();
+}
+
+function crown(cx,y,s,color){
+  g.save();g.translate(cx,y);g.scale(s,s);g.strokeStyle=color;g.lineWidth=14;g.lineJoin='miter';
+  g.beginPath();g.moveTo(-120,0);g.lineTo(-90,92);g.lineTo(90,92);g.lineTo(120,0);g.lineTo(46,44);g.lineTo(0,-40);g.lineTo(-46,44);g.closePath();g.stroke();
+  g.beginPath();g.moveTo(0,-30);g.lineTo(0,90);g.lineWidth=7;g.stroke();g.restore();
+}
+function wordmark(y,size,first,second){
+  font(size);var a=g.measureText('ARCA').width,b=g.measureText('DIUM').width,x=(W-a-b)/2;
+  g.fillStyle=first;g.fillText('ARCA',x,y);g.fillStyle=second;g.fillText('DIUM',x+a,y);
+}
+
+// Moving background shapes, one style per card.
+function rings(color,cx,cy){
+  g.save();g.strokeStyle=color;g.lineWidth=44;g.globalAlpha=.16;
+  for(var k=0;k<9;k++){var r=((k*140+(reduce?0:T*45))%1260)+20;g.beginPath();g.arc(cx,cy,r,0,7);g.stroke()}
+  g.restore();
+}
+function stripes(color){
+  g.save();g.globalAlpha=.12;g.fillStyle=color;g.translate(W/2,H/2);g.rotate(-0.5);
+  var off=reduce?0:(T*60)%260;
+  for(var k=-9;k<9;k++)g.fillRect(-1400,k*260+off,2800,110);
+  g.restore();
+}
+function burst(color,cx,cy){
+  g.save();g.globalAlpha=.14;g.fillStyle=color;g.translate(cx,cy);g.rotate(reduce?0:T*0.12);
+  for(var k=0;k<18;k++){g.rotate(Math.PI/9);g.beginPath();g.moveTo(0,0);g.lineTo(1700,-110);g.lineTo(1700,110);g.fill()}
+  g.restore();
+}
+function bars(rows,y,color,track,fill){
+  var max=Math.max.apply(null,rows.map(function(r){return r[1]}));
+  rows.forEach(function(r,i){
+    layer(2+i,function(p){
+      var yy=y+i*165;font(36,true,700);g.fillStyle=color;g.fillText(r[0],M,yy);
+      g.fillStyle=track;g.fillRect(M,yy+22,700,70);
+      g.fillStyle=fill;g.fillRect(M,yy+22,700*(r[1]/max)*p,70);
+      font(72);g.fillStyle=color;g.fillText(r[2],M+730,yy+84);
+    });
+  });
+}
+function road(rows,y,color,accent){
+  rows.forEach(function(r,i){
+    layer(3+i,function(){
+      var yy=y+i*150;
+      g.fillStyle=accent;g.fillRect(M,yy-52,12,100);
+      font(30,true,700);g.fillStyle=color;g.globalAlpha*=.7;g.fillText(r[0].toUpperCase(),M+44,yy-18);g.globalAlpha/=.7;
+      font(44,true,700);g.fillText(r[1],M+44,yy+40);
+      if(r[2]){font(76);g.textAlign='right';g.fillStyle=accent;g.fillText(r[2],W-M,yy+32)}
+    });
+  });
+}
+function versus(top,score,bottom,color,accent){
+  big(top,640,100,color,2);
+  big(score,1040,400,accent,3);
+  big(bottom,1200,100,color,4);
+}
+
+var cards=[
+{bg:PAPER,fg:INK,alt:'Arcadium Wrapped. FC 27 and Tekken 8, 9 December 2026.',draw:function(){
+  rings(RED,W/2,760);
+  layer(0,function(){crown(W/2,560,1.5,INK)});
+  layer(1,function(){wordmark(950,262,INK,RED)});
+  layer(2,function(){g.textAlign='center';font(210);g.fillStyle=INK;g.fillText('WRAPPED',W/2,1190)});
+  layer(4,function(){g.textAlign='center';g.fillStyle=INK;font(46,true,700);g.fillText('FC 27 × Tekken 8 · 9 December 2026',W/2,1340);font(38,true);g.fillText('Tap to play',W/2,1580)});
+}},
+{bg:RED,fg:PAPER,alt:'40 entries across two games, and 36 matches played.',draw:function(){
+  stripes(INK);kicker('You showed up',PAPER);
+  big(count(40),760,620,GOLD,1);
+  big('ENTRIES',920,170,PAPER,2);
+  big(count(36),1340,380,PAPER,3);
+  big('MATCHES PLAYED',1470,110,INK,4);
+  para('16 in FC 27. 24 in Tekken 8. One crown each.',1600,PAPER,5,42);
+}},
+{bg:INK,fg:PAPER,alt:'Results arrived about every 7 minutes, from just after noon to just after 4 pm.',draw:function(){
+  burst(RED,W/2,820);kicker('No loading screens',PAPER);
+  para('A new result landed about every',450,PAPER,1,56);
+  big(count(7),1110,640,RED,2);
+  big('MINUTES',1360,220,PAPER,3);
+  para('First one in just after 12 pm. The last, the FC 27 final, just after 4 pm.',1490,PAPER,4);
+}},
+{bg:PAPER,fg:INK,alt:'FC 27: 76 goals in 13 matches, 5.8 a match.',draw:function(){
+  rings(INK,W,1500);kicker('FC 27',RED);
+  big(count(76),920,700,RED,1);
+  big('GOALS',1230,280,INK,2);
+  para('In 13 matches. That is 5.8 every time two controllers were picked up.',1390,INK,3,54);
+}},
+{bg:RED,fg:PAPER,alt:'Goals per match rose every round: 3.5, 6.3, 9.5, then 11 in the final.',draw:function(){
+  stripes(PAPER);kicker('It only got louder',PAPER);
+  big('GOALS PER MATCH,',420,130,PAPER,1);
+  big('ROUND BY ROUND',570,130,INK,1);
+  bars([['ROUND OF 16',3.5,'3.5'],['QUARTER-FINALS',6.25,'6.3'],['SEMI-FINALS',9.5,'9.5'],['THE FINAL',11,'11']],790,PAPER,'rgba(0,0,0,.25)',GOLD);
+  para('Nobody was parking the bus.',1570,PAPER,7);
+}},
+{bg:INK,fg:PAPER,alt:'Biggest win: Ammar 9, Ayyan Abid 0, in the quarter-finals.',draw:function(){
+  burst(PAPER,W/2,900);kicker('Biggest win',GOLD);
+  versus('AMMAR','9–0','AYYAN ABID',PAPER,RED);
+  para('Quarter-final. No further questions.',1420,PAPER,5);
+}},
+{bg:GOLD,fg:INK,alt:'Match of the day: Ammar 6, Mir Umar Ali Agha 5, in the semi-finals.',draw:function(){
+  stripes(RED);kicker('Match of the day',INK);
+  versus('AMMAR','6–5','MIR UMAR ALI AGHA',INK,RED);
+  para('11 goals and one between them. A semi-final nobody could look away from.',1420,INK,5);
+}},
+{bg:PAPER,fg:INK,alt:'Top scorer: Ammar with 24 goals in 4 matches.',draw:function(){
+  rings(RED,0,500);kicker('Golden boot',RED);
+  big('AMMAR',520,330,INK,1);
+  big(count(24),1180,640,RED,2);
+  big('GOALS IN 4 MATCHES',1350,120,INK,3);
+  para('Almost a third of every goal scored in the tournament.',1480,INK,4);
+}},
+{bg:RED,fg:PAPER,alt:'FC 27 champion: Muhammad Ali Waqar, 4 wins from 4, beating Ammar 7 to 4 in the final.',draw:function(){
+  burst(GOLD,W/2,420);
+  layer(0,function(){crown(W/2,230,1.4,GOLD)});
+  layer(1,function(){g.textAlign='center';font(38,true,700);g.fillStyle=PAPER;g.letterSpacing='6px';g.fillText('FC 27 CHAMPION',W/2,460)});
+  big('MUHAMMAD',690,230,PAPER,1);
+  big('ALI WAQAR',920,230,GOLD,2);
+  road([['Round of 16','beat Muhammad Saad Irfan','3–1'],['Quarter-final','beat M. Abdullah Masood','4–1'],['Semi-final','beat Aqeel Khan','5–3'],['Final','beat Ammar','7–4']],1090,PAPER,GOLD);
+}},
+{bg:INK,fg:PAPER,alt:'Tekken 8: 24 fighters and 23 fights.',draw:function(){
+  stripes(RED);kicker('Tekken 8',RED);
+  big('ROUND ONE.',560,230,PAPER,1);
+  big('FIGHT.',800,260,RED,2);
+  big(count(24),1170,330,GOLD,3,M,420);
+  big(count(23),1170,330,PAPER,4,600,390);
+  big('FIGHTERS',1290,90,GOLD,3,M,420);
+  big('FIGHTS',1290,90,PAPER,4,600,390);
+  para('All four semi-finalists skipped the opening round with a bye.',1460,PAPER,5);
+}},
+{bg:GOLD,fg:INK,alt:'Hanzalah Farhan went furthest of anyone who played the opening round: the quarter-finals.',draw:function(){
+  rings(INK,W,300);kicker('The long way round',INK);
+  big('HANZALAH',640,300,INK,1);
+  big('FARHAN',920,300,RED,2);
+  para('No bye. Won twice and reached the quarter-finals, further than anyone else who had to fight in round one.',1090,INK,3,56);
+  para('Respect.',1500,INK,4,56);
+}},
+{bg:PAPER,fg:INK,alt:'Tekken 8 champion: Abdul Hadi, beating Aayan Khisal in the final.',draw:function(){
+  burst(RED,W/2,420);
+  layer(0,function(){crown(W/2,230,1.4,INK)});
+  layer(1,function(){g.textAlign='center';font(38,true,700);g.fillStyle=INK;g.letterSpacing='6px';g.fillText('TEKKEN 8 CHAMPION',W/2,460)});
+  big('ABDUL',690,230,INK,1);
+  big('HADI',920,230,RED,2);
+  road([['Round of 16','beat Muhammad Manan'],['Quarter-final','beat Hanzalah Farhan'],['Semi-final','beat Abdullah Imran'],['Final','beat Aayan Khisal']],1090,INK,RED);
+}},
+{bg:INK,fg:PAPER,alt:'Summary. FC 27: champion Muhammad Ali Waqar, runner-up Ammar, third Aqeel Khan and Mir Umar Ali Agha. Tekken 8: champion Abdul Hadi, runner-up Aayan Khisal, third Abdullah Imran and Abdur Rafay.',draw:function(){
+  rings(RED,W/2,200);
+  layer(0,function(){crown(W/2,150,1,PAPER);wordmark(430,180,PAPER,RED)});
+  function podium(y,title,champ,second,third,step){
+    layer(step,function(){g.fillStyle=RED;g.fillRect(M,y,W-2*M,8);font(40,true,700);g.fillStyle=PAPER;g.letterSpacing='6px';g.fillText(title,M,y+78)});
+    big(champ,y+210,110,GOLD,step+1);
+    para('2nd  '+second,y+300,PAPER,step+2,40);
+    para('3rd  '+third[0],y+370,PAPER,step+2,40);
+    para('3rd  '+third[1],y+440,PAPER,step+2,40);
+  }
+  podium(530,'FC 27','MUHAMMAD ALI WAQAR','Ammar',['Aqeel Khan','Mir Umar Ali Agha'],1);
+  podium(1060,'TEKKEN 8','ABDUL HADI','Aayan Khisal',['Abdullah Imran','Abdur Rafay'],3);
+  layer(6,function(){g.textAlign='center';font(80);g.fillStyle=PAPER;g.fillText('GG. SEE YOU NEXT TIME.',W/2,1640)});
+}}
+];
+
+function paint(context,i,t){
+  g=context;T=t;
+  var c=cards[i];
+  g.save();g.fillStyle=c.bg;g.fillRect(0,0,W,H);c.draw();footer(c.fg);g.restore();
+}
+
+var i=0, elapsed=0, last=null, held=false, saving=false, DUR=7;
+var barsEl=document.getElementById('bars'), saveBtn=document.getElementById('save'), againBtn=document.getElementById('again');
+cards.forEach(function(){var s=document.createElement('i');s.appendChild(document.createElement('b'));barsEl.appendChild(s)});
+
+function show(n){
+  i=Math.max(0,Math.min(cards.length-1,n));elapsed=0;
+  document.body.style.background=cards[i].bg;
+  document.getElementById('sr').textContent=cards[i].alt;
+  againBtn.hidden=i!==cards.length-1;
+}
+function frame(now){
+  var dt=last===null?0:Math.min(.1,(now-last)/1000);last=now;
+  if(!held&&!saving)elapsed+=dt;
+  if(!reduce&&elapsed>=DUR&&i<cards.length-1)show(i+1);
+  paint(ctx,i,reduce?99:elapsed);
+  [].forEach.call(barsEl.children,function(s,k){
+    s.firstChild.style.width=(k<i||(k===i&&(reduce||i===cards.length-1))?100:k===i?elapsed/DUR*100:0)+'%';
+  });
+  requestAnimationFrame(frame);
+}
+
+// Hold to pause; a short tap or a swipe moves between cards.
+var downAt=0, downX=0, ignoreClick=false;
+function down(e){held=true;downAt=performance.now();downX=e.clientX}
+function up(e){
+  if(!held)return;held=false;
+  var dx=e.clientX-downX;
+  if(Math.abs(dx)>50){show(i+(dx<0?1:-1));ignoreClick=true}
+  else ignoreClick=performance.now()-downAt>350;
+}
+function nav(id,step){
+  var el=document.getElementById(id);
+  el.addEventListener('pointerdown',down);
+  el.addEventListener('click',function(){if(ignoreClick){ignoreClick=false;return}show(i+step)});
+  el.addEventListener('contextmenu',function(e){e.preventDefault()});
+}
+nav('prev',-1);nav('next',1);
+window.addEventListener('pointerup',up);
+window.addEventListener('pointercancel',function(){held=false});
+document.addEventListener('keydown',function(e){
+  if(e.key==='ArrowRight')show(i+1);
+  if(e.key==='ArrowLeft')show(i-1);
+});
+againBtn.addEventListener('click',function(){show(0)});
+
+saveBtn.addEventListener('click',function(){
+  if(saving)return;saving=true;
+  var out=document.createElement('canvas');out.width=W;out.height=H;
+  paint(out.getContext('2d'),i,99);
+  var name='arcadium-wrapped-'+(i+1)+'.png';
+  function done(){saving=false}
+  out.toBlob(function(blob){
+    if(!blob)return done();
+    var file=new File([blob],name,{type:'image/png'});
+    // Phones get the share sheet (Instagram, WhatsApp); desktops download the file.
+    if(navigator.canShare&&navigator.canShare({files:[file]})&&window.matchMedia('(pointer: coarse)').matches){
+      navigator.share({files:[file]}).then(done,done);
+    }else{
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href)},1000);done();
+    }
+  },'image/png');
+});
+
+var start=parseInt(new URLSearchParams(location.search).get('card'),10);
+show(start?start-1:0);
+if(document.fonts&&document.fonts.load){
+  Promise.all([document.fonts.load('400 100px Anton'),document.fonts.load('500 40px Inter'),document.fonts.load('700 40px Inter')]).catch(function(){});
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
