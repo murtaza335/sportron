@@ -509,10 +509,31 @@ begin
   perform public.set_tournament_live_welcome(v_t, '{"image_url":"https://res.cloudinary.com/test/image/upload/welcome.png","image_fit":"cover"}');
   perform lv_test.chk(public.get_screen_board('welcome-test') #>> '{welcome,mode}' = 'image',
     'saving a poster preserves the scorer toggle and selects image mode');
+  update public.organizations set status = 'suspended' where id = v_org;
+  perform lv_test.chk(public.get_screen_board('welcome-test') -> 'welcome' = 'null'::jsonb
+    and public.get_screen_board('welcome-test') -> 'waiting' = 'true'::jsonb
+    and public.get_live_board(v_code) -> 'welcome' = 'null'::jsonb
+    and public.get_live_board(v_code) -> 'active' = 'true'::jsonb,
+    'a suspended organization falls back to existing display behavior');
+  perform lv_test.expect_err(format('select public.set_tournament_welcome_enabled(%L, false)', v_t),
+    'ORG_SUSPENDED', 'welcome writes obey the organization suspension guard');
+  update public.organizations set status = 'active' where id = v_org;
   perform lv_test.as_user('manager');
   perform lv_test.chk(not public.set_tournament_welcome_enabled(v_t, false), 'module manager disables welcome');
   perform lv_test.chk(public.get_live_board(v_code) -> 'welcome' = 'null'::jsonb
     and public.get_screen_board('welcome-test') -> 'welcome' = 'null'::jsonb, 'disabled content is omitted on both public links');
+
+  perform lv_test.as_user('admin');
+  v_vm := public.create_tournament_module(v_t2, 'Pre-draw welcome test', 'table_tennis', null, null, null, null, null, false, 'manual');
+  insert into public.tournament_module_scorers (module_id, profile_id) values (v_vm, v_ids[4]);
+  perform lv_test.as_user('scorer');
+  v_res := public.get_my_scoring_matches();
+  perform lv_test.chk(v_res -> 'welcome_tournaments' @> jsonb_build_array(jsonb_build_object('id', v_t2, 'enabled', false))
+    and not (v_res -> 'matches' @> jsonb_build_array(jsonb_build_object('tournament_id', v_t2))),
+    'the scorer queue offers a per-tournament toggle before its fixtures exist');
+  perform lv_test.as_user('stranger');
+  perform lv_test.chk(public.get_my_scoring_matches() -> 'welcome_tournaments' = '[]'::jsonb,
+    'the scorer queue omits tournaments the user cannot toggle');
 
   raise exception 'ALL TESTS PASSED — rolled back, nothing saved';
 end $$;

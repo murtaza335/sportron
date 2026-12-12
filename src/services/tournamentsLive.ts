@@ -1,6 +1,6 @@
 import { resolveRpc } from '@/lib/guestMode';
 import { supabase } from '@/lib/supabase';
-import type { LiveRules, LiveSnapshot, Summary } from '@/lib/live';
+import type { LiveRules, LiveSnapshot, LiveWelcomeSettings, Summary } from '@/lib/live';
 import type {
   LiveBoard,
   LiveDisplay,
@@ -8,6 +8,7 @@ import type {
   LiveRow,
   LiveSettings,
   LiveTournamentChip,
+  WelcomeAccess,
 } from '@/types';
 
 /** Live match scoring RPC wrappers (migration 133). Errors carry the raw RPC message (mapped by tournamentErrors). */
@@ -112,6 +113,18 @@ export async function fetchLiveTournaments(): Promise<LiveTournamentChip[]> {
 
 export async function fetchLiveSettings(tournamentId: string): Promise<LiveSettings> {
   return rpc<LiveSettings>('get_tournament_live_settings', { p_tournament: tournamentId });
+}
+
+export async function fetchWelcomeAccess(tournamentId: string): Promise<WelcomeAccess> {
+  return rpc<WelcomeAccess>('get_tournament_live_settings', { p_tournament: tournamentId });
+}
+
+export async function setLiveWelcome(tournamentId: string, patch: LiveWelcomeSettings): Promise<LiveWelcomeSettings> {
+  return rpc('set_tournament_live_welcome', { p_tournament: tournamentId, p_patch: patch });
+}
+
+export async function setWelcomeEnabled(tournamentId: string, enabled: boolean): Promise<boolean> {
+  return rpc('set_tournament_welcome_enabled', { p_tournament: tournamentId, p_enabled: enabled });
 }
 
 export async function setLivePublic(tournamentId: string, on: boolean): Promise<{ live_public: boolean; live_code: string }> {

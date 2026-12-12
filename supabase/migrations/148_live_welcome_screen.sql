@@ -106,7 +106,8 @@ language sql
 stable
 set search_path = public
 as $$
-  select case when t.live_welcome -> 'enabled' = 'true'::jsonb then
+  select case when t.live_welcome -> 'enabled' = 'true'::jsonb
+    and not exists (select 1 from public.organizations o where o.id = t.organization_id and o.status = 'suspended') then
     public._live_welcome_defaults(t) || jsonb_strip_nulls(t.live_welcome) || jsonb_build_object(
       'mode', case when t.live_welcome ->> 'mode' = 'image' and t.live_welcome ->> 'image_url' is not null
                    then 'image' else 'template' end,
@@ -288,3 +289,94 @@ create trigger trg_live_welcome_config_broadcast
             and (old.name, old.starts_at, old.ends_at, old.location, old.image_url)
               is distinct from (new.name, new.starts_at, new.ends_at, new.location, new.image_url)))
   execute function public._live_tournament_config_broadcast();
+
+-- A scorer can operate the welcome even before fixtures exist or after the last match.
+create or replace function public.get_my_scoring_matches()
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_rows jsonb;
+  v_welcome_tournaments jsonb;
+begin
+  if v_uid is null then
+    raise exception 'NOT_ALLOWED';
+  end if;
+  begin
+    perform public._usage_track('to_score', null);
+  exception when undefined_function then
+    null;
+  end;
+
+  with mine as (
+    select s.module_id, 'scorer'::text as role, 2 as rank
+      from public.tournament_module_scorers s where s.profile_id = v_uid
+    union all
+    select a.module_id, 'manager', 1
+      from public.tournament_module_admins a where a.profile_id = v_uid
+    union all
+    select m.id, 'manager', 1
+      from public.tournament_admins ta
+      join public.tournament_modules m on m.tournament_id = ta.tournament_id
+     where ta.profile_id = v_uid
+  ), roles as (
+    select distinct on (module_id) module_id, role from mine order by module_id, rank
+  ), open_matches as (
+    select
+      tm.id as match_id, m.id as module_id, t.id as tournament_id,
+      t.name as tournament_name, m.name as module_name, m.sport, m.custom_sport_name,
+      r.name as round_name,
+      ea.name as a_name, eb.name as b_name,
+      tm.scheduled_at, coalesce(tm.venue, m.venue) as venue, tm.court, tm.match_number,
+      case when ls.state in ('live', 'break') then ls.state end as live_state,
+      case when ls.state in ('live', 'break') then ls.updated_at end as live_updated_at,
+      case when ls.state in ('live', 'break') then sp.username end as scorer_name,
+      coalesce(ls.state in ('live', 'break') and ls.scorer_id = v_uid, false) as mine,
+      roles.role as my_role
+    from roles
+    join public.tournament_modules m on m.id = roles.module_id
+    join public.tournaments t on t.id = m.tournament_id
+    join public.tournament_matches tm on tm.module_id = m.id
+    join public.tournament_rounds r on r.id = tm.round_id
+    join public.tournament_entries ea on ea.id = tm.entry_a_id
+    join public.tournament_entries eb on eb.id = tm.entry_b_id
+    left join public.tournament_live_scores ls on ls.match_id = tm.id
+    left join public.public_profiles sp on sp.id = ls.scorer_id
+    where t.status = 'published'
+      and m.status = 'in_progress'
+      and tm.status not in ('completed', 'walkover', 'bye', 'cancelled')
+      and not (tm.bracket_side is not distinct from 'group' and m.current_stage = 2)
+    order by (ls.state in ('live', 'break')) desc nulls last,
+             coalesce(ls.scorer_id = v_uid, false) desc,
+             tm.scheduled_at asc nulls last,
+             t.name, m.sort_order, tm.match_number
+    limit 100
+  ), welcome_tournaments as (
+    select t.id, t.name, coalesce((t.live_welcome ->> 'enabled')::boolean, false) as enabled
+    from public.tournaments t
+    where t.status = 'published' and t.hidden_at is null
+      and t.id in (
+        select m.tournament_id from roles join public.tournament_modules m on m.id = roles.module_id
+        union all
+        select ta.tournament_id from public.tournament_admins ta where ta.profile_id = v_uid
+        union all
+        select ot.id from public.organization_members om
+        join public.tournaments ot on ot.organization_id = om.organization_id
+        where om.profile_id = v_uid and om.role = 'admin' and om.removed_at is null
+          and public._org_role(om.organization_id, v_uid) = 'admin'
+      )
+  )
+  select coalesce(jsonb_agg(to_jsonb(o) - 'match_number'
+           order by (o.live_state is not null) desc, o.mine desc, o.scheduled_at asc nulls last,
+                    o.tournament_name, o.module_name, o.match_number), '[]'::jsonb),
+    (select coalesce(jsonb_agg(to_jsonb(w) order by w.name, w.id), '[]'::jsonb) from welcome_tournaments w)
+    into v_rows, v_welcome_tournaments
+  from open_matches o;
+
+  return jsonb_build_object('matches', v_rows, 'welcome_tournaments', v_welcome_tournaments, 'server_now', now());
+end;
+$$;

@@ -1,18 +1,21 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Radio } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LiveMatchCard, matchHeading } from '@/components/live/LiveMatchCard';
+import { WelcomeToggle } from '@/components/live/WelcomeToggle';
 import { ThemedRefreshControl } from '@/components/motion/ThemedRefreshControl';
 import { ThemedText } from '@/components/ui/Text';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLiveBoard } from '@/hooks/useLiveBoard';
 import { useTheme } from '@/hooks/use-theme';
 import { compareCourts, courtKey, type LiveMatch } from '@/lib/live';
 import { formatClock } from '@/lib/tournamentFormat';
 import { tournamentRoutes } from '@/lib/tournamentRoutes';
+import { fetchWelcomeAccess } from '@/services/tournamentsLive';
 
 function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const theme = useTheme();
@@ -35,6 +38,21 @@ export default function LiveScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { board, loading, unavailable, refreshing, refresh, serverOffsetMs } = useLiveBoard(id, { realtime: true });
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [welcome, setWelcome] = useState<{ id: string; userId: string; enabled: boolean } | null>(null);
+  useFocusEffect(useCallback(() => {
+    if (!userId || !id) return;
+    let active = true;
+    fetchWelcomeAccess(id)
+      .then((access) => {
+        if (active) setWelcome(access.can_toggle_welcome ? { id, userId, enabled: !!access.live_welcome?.enabled } : null);
+      })
+      .catch(() => {
+        if (active) setWelcome(null);
+      });
+    return () => { active = false; };
+  }, [id, userId]));
   const [module, setModule] = useState<string | null>(null);
   const [court, setCourt] = useState<string | null>(null);
 
@@ -71,6 +89,10 @@ export default function LiveScreen() {
       <ThemedText variant="heading" numberOfLines={2}>
         {board?.tournament?.name ?? 'Live'}
       </ThemedText>
+
+      {welcome && welcome.id === id && welcome.userId === userId ? (
+        <WelcomeToggle tournamentId={id} value={welcome.enabled} onChanged={(enabled) => setWelcome({ ...welcome, enabled })} />
+      ) : null}
 
       {loading && !board ? <ActivityIndicator color={theme.accent} style={{ marginTop: Spacing.lg }} /> : null}
       {unavailable ? (

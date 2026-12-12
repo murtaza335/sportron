@@ -51,16 +51,19 @@ export async function uploadImageFromUri(
     const compressedUri = await compressImage(uri, compressOptions);
     
     const formData = new FormData();
+    const format = compressOptions?.format ?? ImageManipulator.SaveFormat.JPEG;
+    const extension = format === ImageManipulator.SaveFormat.JPEG ? 'jpg' : format;
+    const fileName = `${filePrefix}_${Date.now()}.${extension}`;
 
     if (Platform.OS === 'web') {
       const response = await fetch(compressedUri);
       const fileBlob = await response.blob();
-      formData.append('file', fileBlob, `${filePrefix}_${Date.now()}.jpg`);
+      formData.append('file', fileBlob, fileName);
     } else {
       const fileObject = {
         uri: compressedUri,
-        name: `${filePrefix}_${Date.now()}.jpg`,
-        type: 'image/jpeg',
+        name: fileName,
+        type: `image/${format}`,
       };
       formData.append('file', fileObject as any);
     }

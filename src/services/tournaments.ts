@@ -27,6 +27,8 @@ import type {
   TournamentRole,
   ModuleStatus,
   ScoringMatch,
+  ScoringQueue,
+  ScoringWelcomeTournament,
   MatchScorer,
   TournamentRound,
 } from '@/types';
@@ -282,9 +284,9 @@ export async function removeModuleScorer(moduleId: string, profileId: string): P
   await rpc<null>('remove_module_scorer', { p_module: moduleId, p_profile: profileId });
 }
 
-export async function fetchMyScoringMatches(): Promise<ScoringMatch[]> {
-  const r = await rpc<{ matches?: ScoringMatch[] } | null>('get_my_scoring_matches');
-  return r?.matches ?? [];
+export async function fetchMyScoringMatches(): Promise<ScoringQueue> {
+  const r = await rpc<{ matches?: ScoringMatch[]; welcome_tournaments?: ScoringWelcomeTournament[] } | null>('get_my_scoring_matches');
+  return { matches: r?.matches ?? [], welcomeTournaments: r?.welcome_tournaments ?? [] };
 }
 
 /** Managers only: who recorded the result / who is scoring right now. */

@@ -1,6 +1,6 @@
 import type { BoardSettings } from './scoreboard/style';
 import type { Family, LiveRules, LiveSnapshot, Summary } from './types';
-import type { LiveWelcome } from './welcome';
+import type { LiveWelcome, LiveWelcomeSettings, WelcomeDefaults } from './welcome';
 
 // Live match scoring (migration 133, docs/live-match/PLAN.md). Shapes of the jsonb documents the live RPCs return.
 
@@ -161,7 +161,14 @@ export interface LiveTournamentChip {
   live_count: number;
 }
 
-export interface LiveSettings {
+export interface WelcomeAccess {
+  live_welcome?: LiveWelcomeSettings;
+  can_toggle_welcome?: boolean;
+  can_edit_welcome?: boolean;
+}
+
+export interface LiveSettings extends WelcomeAccess {
+  welcome_defaults?: WelcomeDefaults;
   /** The organization requires the "Follow live in the app" footer (migration 145). */
   promo_locked?: boolean;
   live_public: boolean;
