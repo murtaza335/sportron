@@ -1,5 +1,6 @@
 import type { BoardSettings } from './scoreboard/style';
 import type { Family, LiveRules, LiveSnapshot, Summary } from './types';
+import type { LiveWelcome } from './welcome';
 
 // Live match scoring (migration 133, docs/live-match/PLAN.md). Shapes of the jsonb documents the live RPCs return.
 
@@ -102,6 +103,8 @@ export interface LiveBoard {
   /** Professional scoreboards are switched on (feature flag `pro_scoreboards`, migration 147). */
   pro_boards?: boolean;
   app_link?: string;
+  /** Only present on public projector reads after migration 148. */
+  welcome?: LiveWelcome | null;
   live: LiveMatch[];
   recent: LiveMatch[];
   up_next: LiveMatch[];
@@ -119,6 +122,7 @@ export interface ScreenBoard {
   /** The assigned tournament's live code (its channel), when it can be shown. */
   live_code?: string | null;
   board?: LiveBoard | null;
+  welcome?: LiveWelcome | null;
   next?: { name: string; starts_at: string } | null;
 }
 

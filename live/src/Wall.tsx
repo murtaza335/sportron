@@ -8,12 +8,16 @@ import {
   type LayoutMode,
   type LiveBoard,
   type LiveMatch,
+  type LiveWelcome,
+  type ScreenBoard,
 } from '@live-engine';
 import { useEffect, useMemo, useState } from 'react';
 import { useAspect, useIdleCursor, useNow, useSize, useWakeLock } from './hooks';
 import { Mark } from './Mark';
 import { Qr } from './Qr';
 import { Tile } from './Tile';
+import { WaitingContent } from './Waiting';
+import { Welcome } from './Welcome';
 
 export interface WallParams {
   courts: string[] | null;
@@ -39,7 +43,16 @@ const clockTime = (iso: string | null): string => {
   return `${h}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-export function Wall({ board, offset, status, params }: { board: LiveBoard; offset: number; status: 'live' | 'polling' | 'offline'; params: WallParams }) {
+interface WallProps {
+  board: LiveBoard;
+  offset: number;
+  status: 'live' | 'polling' | 'offline';
+  params: WallParams;
+  welcome?: LiveWelcome | null;
+  waiting?: ScreenBoard;
+}
+
+export function Wall({ board, offset, status, params, welcome = board.welcome, waiting }: WallProps) {
   const now = useNow();
   const windowAspect = useAspect();
   useWakeLock();
@@ -64,7 +77,10 @@ export function Wall({ board, offset, status, params }: { board: LiveBoard; offs
       : built;
 
   // the tiles share the area between the header and the footer: that area's shape decides the grid
-  const [gridRef, gridSize] = useSize<HTMLElement>(tiles.length > 0);
+  const hasMatches = tiles.some((tile) => tile.matches.length > 0);
+  const showWaiting = !!waiting && (!welcome || !hasMatches);
+  const showWelcome = !!welcome && !hasMatches;
+  const [gridRef, gridSize] = useSize<HTMLElement>(tiles.length > 0 && !showWaiting);
 
   // 3. pages
   const { pages, perPage } = paginate(tiles, params.max ?? display.max_per_page);
@@ -93,7 +109,7 @@ export function Wall({ board, offset, status, params }: { board: LiveBoard; offs
   // tiles under half the screen's height get the compact header / footer, so the boards keep the space
   const compact = g.rows >= 2;
 
-  return (
+  const wall = showWaiting ? <WaitingContent data={waiting} /> : (
     <div className={`wall${compact ? ' compact' : ''}`}>
       <header>
         <h1>{title}</h1>
@@ -158,6 +174,13 @@ export function Wall({ board, offset, status, params }: { board: LiveBoard; offs
           ) : null}
         </footer>
       ) : null}
+    </div>
+  );
+
+  return (
+    <div className="projector-stage">
+      <div className="projector-base" aria-hidden={showWelcome || undefined}>{wall}</div>
+      {welcome ? <Welcome content={welcome} visible={showWelcome} /> : null}
     </div>
   );
 }

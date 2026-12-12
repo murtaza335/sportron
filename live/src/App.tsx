@@ -73,8 +73,8 @@ function Screen({ code, params }: { code: string; params: WallParams }) {
   if (!data || !data.found) {
     return <Message title="This screen isn’t active" text="Check the link with the organiser. This page keeps checking and will start by itself." />;
   }
-  if (data.waiting || !data.board || !data.board.active) return <Waiting data={data} />;
-  return <Wall board={data.board} offset={offset} status={connected ? 'live' : online ? 'polling' : 'offline'} params={params} />;
+  if (!data.board || !data.board.active) return <Waiting data={data} />;
+  return <Wall board={data.board} welcome={data.welcome} waiting={data.waiting ? data : undefined} offset={offset} status={connected ? 'live' : online ? 'polling' : 'offline'} params={params} />;
 }
 
 function Demo({ params }: { params: WallParams }) {

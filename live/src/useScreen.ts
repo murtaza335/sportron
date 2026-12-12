@@ -82,8 +82,8 @@ export function useScreen(code: string) {
     };
   }, [code, found, reassigned]);
 
-  // points of the assigned tournament
-  const liveCode = data && !data.waiting ? (data.live_code ?? null) : null;
+  // Listen while waiting too, so welcome toggles and the first live match arrive immediately.
+  const liveCode = data?.live_code ?? null;
   useEffect(() => {
     if (!supabase || !liveCode) return;
     const channel = supabase
