@@ -1,5 +1,5 @@
 -- docs/live-match/sql-tests.sql
--- Live match scoring DB tests (migrations 133, 147). Run AFTER applying migrations 084..147.
+-- Live match scoring DB tests (migrations 133, 147, 148). Run AFTER applying migrations 084..148.
 -- Run with: docs/tournaments/local-db/run.sh  (it is listed there), or paste into the SQL editor.
 -- The single DO block ends by raising "ALL TESTS PASSED — rolled back, nothing saved": that "error" IS success.
 -- NOTE: the editor runs as the table owner, so grants/RLS are not exercised here; permissions are tested through
@@ -72,7 +72,7 @@ do $$
 declare
   v_ids uuid[]; v_t uuid; v_t2 uuid; v_draft uuid; v_m uuid; v_vm uuid;
   v_m1 uuid; v_m2 uuid; v_code text; v_board jsonb; v_res jsonb; v_next int; v_n int;
-  v_bad text; v_e uuid; v_bm uuid; v_bmatch uuid;
+  v_bad text; v_e uuid; v_bm uuid; v_bmatch uuid; v_org uuid;
   v_rules constant jsonb := '{"family":"sets","preset":"badminton_21","points_to_win":21}'::jsonb;
   v_snap jsonb := '{"state":"live","games":[],"cur":{"a":0,"b":0}}'::jsonb;
   v_sum jsonb := '{"a":"0","b":"0","line":"Game 1","state_label":"LIVE"}'::jsonb;
@@ -440,6 +440,100 @@ begin
                       and not has_function_privilege('anon', 'public.get_module_short_names(uuid)', 'execute')
                       and not has_function_privilege('authenticated', 'public._live_players(uuid)', 'execute'),
                       'new functions are not exposed');
+
+  -- ── welcome screen (migration 148) ──────────────────────────────────────────
+  insert into public.organizations (name) values ('Welcome Test Org') returning id into v_org;
+  insert into public.organization_members (organization_id, profile_id, role)
+  values (v_org, v_ids[2], 'admin');
+  update public.tournaments set organization_id = v_org, starts_at = now() + interval '1 day', location = 'Main Hall' where id = v_t;
+  insert into public.organization_screens (organization_id, tournament_id, name, code, courts)
+  values (v_org, v_t, 'Welcome TV', 'welcome-test', array['Unused court']);
+  insert into public.tournament_module_scorers (module_id, profile_id) values (v_m, v_ids[4]);
+  insert into public.tournament_module_admins (module_id, profile_id) values (v_m, v_ids[5]);
+  perform lv_test.put('scorer', v_ids[4]::text);
+  perform lv_test.put('manager', v_ids[5]::text);
+  perform lv_test.chk(public.get_live_board(v_code) -> 'welcome' = 'null'::jsonb
+    and public.get_screen_board('welcome-test') -> 'welcome' = 'null'::jsonb, 'welcome is off by default on both public links');
+
+  perform lv_test.as_user('admin2');
+  foreach v_bad in array array[
+    '{"unknown":true}', jsonb_build_object('title', repeat('x', 81))::text,
+    '{"logo_url":"https://example.com/logo.png"}', '{"enabled":"true"}', '{"image_fit":"stretch"}',
+    '{"guests":[{"name":"Guest","unknown":true}]}',
+    jsonb_build_object('guests', (select jsonb_agg(jsonb_build_object('name', g::text)) from generate_series(1,7) g))::text
+  ] loop
+    perform lv_test.expect_err(format('select public.set_tournament_live_welcome(%L, %L::jsonb)', v_t, v_bad),
+                               'FIELD_INVALID:', 'rejected welcome patch ' || v_bad);
+  end loop;
+  perform lv_test.chk(public.get_tournament_live_settings(v_t) -> 'can_edit_welcome' = 'true'::jsonb,
+    'organization admin can edit welcome');
+  perform public.set_tournament_live_welcome(v_t, '{"mode":"image","title":"  ","guests":[{"name":" A. Khan ","role":"Rector"}]}');
+  select count(*) into v_n from realtime.messages where topic = 'live:' || v_code and event = 'config';
+
+  perform lv_test.as_user('scorer');
+  v_res := public.get_tournament_live_settings(v_t);
+  perform lv_test.chk(v_res -> 'can_toggle_welcome' = 'true'::jsonb and v_res -> 'can_edit_welcome' = 'false'::jsonb
+    and v_res -> 'live_welcome' = '{"enabled":false}'::jsonb, 'scorers read the toggle without editorial settings');
+  perform lv_test.expect_err(format('select public.set_tournament_live_welcome(%L, %L)', v_t, '{"title":"New title"}'),
+                            'NOT_ALLOWED', 'scorer cannot edit content');
+  perform lv_test.expect_err(format('select public.set_tournament_welcome_enabled(%L, true)', v_t2),
+                            'NOT_ALLOWED', 'scorer cannot toggle a different tournament');
+  perform lv_test.chk(public.set_tournament_welcome_enabled(v_t, true), 'scorer enables welcome');
+  perform lv_test.chk((select count(*) from realtime.messages where topic = 'live:' || v_code and event = 'config') = v_n + 1,
+    'welcome toggle broadcasts config');
+
+  perform lv_test.as_anon();
+  v_res := public.get_live_board(v_code) -> 'welcome';
+  v_board := public.get_screen_board('welcome-test');
+  perform lv_test.chk(v_res ->> 'title' = 'Live Test Cup' and v_res ->> 'mode' = 'template'
+    and v_res ->> 'subtitle' like '%Main Hall' and v_res #>> '{guests,0,name}' = 'A. Khan',
+    'public welcome resolves defaults, trims guest names, and falls back when the poster is absent');
+  perform lv_test.chk(v_board -> 'waiting' = 'true'::jsonb and v_board -> 'welcome' = v_res,
+    'waiting venue screen gets the same welcome as its tournament link');
+  perform lv_test.expect_err(format('select public.set_tournament_welcome_enabled(%L, false)', v_t),
+                            'NOT_ALLOWED', 'anon cannot toggle welcome');
+  perform lv_test.expect_err(format('select public.set_tournament_live_welcome(%L, %L)', v_t, '{}'),
+                            'NOT_ALLOWED', 'anon cannot edit welcome');
+  perform lv_test.chk(not has_function_privilege('anon', 'public.set_tournament_welcome_enabled(uuid,boolean)', 'execute')
+    and not has_function_privilege('anon', 'public.set_tournament_live_welcome(uuid,jsonb)', 'execute'),
+    'welcome adds no guest RPCs');
+
+  perform lv_test.as_user('stranger');
+  perform lv_test.expect_err(format('select public.set_tournament_welcome_enabled(%L, false)', v_t),
+                            'NOT_ALLOWED', 'stranger cannot toggle welcome');
+  perform lv_test.expect_err(format('select public.set_tournament_live_welcome(%L, %L)', v_t, '{}'),
+                            'NOT_ALLOWED', 'stranger cannot edit welcome');
+  perform lv_test.as_user('admin');
+  update public.tournaments set name = 'Renamed Live Cup' where id = v_t;
+  perform lv_test.chk(public.get_live_board(v_code) #>> '{welcome,title}' = 'Renamed Live Cup', 'default title follows a rename');
+  perform public.set_tournament_live_welcome(v_t, '{"image_url":"https://res.cloudinary.com/test/image/upload/welcome.png","image_fit":"cover"}');
+  perform lv_test.chk(public.get_screen_board('welcome-test') #>> '{welcome,mode}' = 'image',
+    'saving a poster preserves the scorer toggle and selects image mode');
+  update public.organizations set status = 'suspended' where id = v_org;
+  perform lv_test.chk(public.get_screen_board('welcome-test') -> 'welcome' = 'null'::jsonb
+    and public.get_screen_board('welcome-test') -> 'waiting' = 'true'::jsonb
+    and public.get_live_board(v_code) -> 'welcome' = 'null'::jsonb
+    and public.get_live_board(v_code) -> 'active' = 'true'::jsonb,
+    'a suspended organization falls back to existing display behavior');
+  perform lv_test.expect_err(format('select public.set_tournament_welcome_enabled(%L, false)', v_t),
+    'ORG_SUSPENDED', 'welcome writes obey the organization suspension guard');
+  update public.organizations set status = 'active' where id = v_org;
+  perform lv_test.as_user('manager');
+  perform lv_test.chk(not public.set_tournament_welcome_enabled(v_t, false), 'module manager disables welcome');
+  perform lv_test.chk(public.get_live_board(v_code) -> 'welcome' = 'null'::jsonb
+    and public.get_screen_board('welcome-test') -> 'welcome' = 'null'::jsonb, 'disabled content is omitted on both public links');
+
+  perform lv_test.as_user('admin');
+  v_vm := public.create_tournament_module(v_t2, 'Pre-draw welcome test', 'table_tennis', null, null, null, null, null, false, 'manual');
+  insert into public.tournament_module_scorers (module_id, profile_id) values (v_vm, v_ids[4]);
+  perform lv_test.as_user('scorer');
+  v_res := public.get_my_scoring_matches();
+  perform lv_test.chk(v_res -> 'welcome_tournaments' @> jsonb_build_array(jsonb_build_object('id', v_t2, 'enabled', false))
+    and not (v_res -> 'matches' @> jsonb_build_array(jsonb_build_object('tournament_id', v_t2))),
+    'the scorer queue offers a per-tournament toggle before its fixtures exist');
+  perform lv_test.as_user('stranger');
+  perform lv_test.chk(public.get_my_scoring_matches() -> 'welcome_tournaments' = '[]'::jsonb,
+    'the scorer queue omits tournaments the user cannot toggle');
 
   raise exception 'ALL TESTS PASSED — rolled back, nothing saved';
 end $$;

@@ -13,6 +13,10 @@ function when(iso: string): string {
 export function Waiting({ data }: { data: ScreenBoard }) {
   useWakeLock();
   useIdleCursor();
+  return <WaitingContent data={data} />;
+}
+
+export function WaitingContent({ data }: { data: ScreenBoard }) {
   return (
     <div className="message waiting">
       <h1>{data.org?.short_name || data.org?.name}</h1>

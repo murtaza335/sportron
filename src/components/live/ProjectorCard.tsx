@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { BarButton } from '@/components/live/parts';
+import { WelcomeSection } from '@/components/live/WelcomeSection';
 import { ScoreboardLookSection } from '@/components/live/ScoreboardLookSection';
 import { SheetScrollView } from '@/components/motion/Sheet';
 import { toast } from '@/components/motion/Toast';
@@ -58,14 +59,23 @@ function SwitchRow({ label, hint, value, onChange, disabled }: { label: string; 
   );
 }
 
-/** A 16:9 miniature of the projector, drawn with the same layout rule the hall uses. */
-function Preview({ d, title }: { d: LiveDisplaySettings; title: string }) {
+/** Screen shapes the preview can show: most halls are 16:9, older screens are close to 4:3. */
+const SCREEN_SHAPES = [
+  { value: 16 / 9, label: '16:9 screen' },
+  { value: 4 / 3, label: '4:3 screen' },
+];
+
+/**
+ * A miniature of the projector in the chosen screen shape, drawn with the same layout rule the hall uses. The title
+ * and footer rows take about an eighth of the height, so the tiles share a slightly wider area than the screen.
+ */
+function Preview({ d, title, shape }: { d: LiveDisplaySettings; title: string; shape: number }) {
   const theme = useTheme();
   const courts = d.courts.length ? d.courts : ['Court 1', 'Court 2', 'Court 3'];
-  const g = gridFor(Math.min(courts.length, d.max_per_page), d.layout, 16 / 9);
+  const g = gridFor(Math.min(courts.length, d.max_per_page), d.layout, shape / 0.86);
   const tiles = courts.slice(0, d.max_per_page);
   return (
-    <View style={[styles.preview, { backgroundColor: '#0B0D12', borderColor: theme.border }]}>
+    <View style={[styles.preview, { aspectRatio: shape, backgroundColor: '#0B0D12', borderColor: theme.border }]}>
       <ThemedText numberOfLines={1} style={styles.pvTitle}>
         {d.title || title}
       </ThemedText>
@@ -98,10 +108,15 @@ function Preview({ d, title }: { d: LiveDisplaySettings; title: string }) {
  * Tournament admins: the projector link (on by default), its address, what the screen shows and how courts are laid out.
  * Every switch saves on change (optimistic, reverts with a toast on error).
  */
-export function ProjectorCard({ tournamentId, tournamentName }: { tournamentId: string; tournamentName: string }) {
+export function ProjectorCard({ tournamentId, tournamentName, tournamentUpdatedAt }: {
+  tournamentId: string;
+  tournamentName: string;
+  tournamentUpdatedAt: string;
+}) {
   const theme = useTheme();
   const enabled = useFlag('live_scoring', false);
   const proBoards = useFlag('pro_scoreboards', false);
+  const [previewShape, setPreviewShape] = useState(SCREEN_SHAPES[0].value);
   const { fields } = useTournamentFields(tournamentId);
   const [settings, setSettings] = useState<LiveSettings | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -112,7 +127,6 @@ export function ProjectorCard({ tournamentId, tournamentName }: { tournamentId: 
   const [courtInput, setCourtInput] = useState('');
 
   useEffect(() => {
-    if (!enabled) return;
     let alive = true;
     fetchLiveSettings(tournamentId)
       .then((r) => {
@@ -124,9 +138,27 @@ export function ProjectorCard({ tournamentId, tournamentName }: { tournamentId: 
     return () => {
       alive = false;
     };
-  }, [enabled, tournamentId]);
+  }, [tournamentId, tournamentUpdatedAt]);
 
-  if (!enabled || unavailable || !settings) return null;
+  if (unavailable || !settings) return null;
+
+  const welcome = settings.can_edit_welcome && settings.welcome_defaults && settings.live_welcome ? (
+    <WelcomeSection
+      key={tournamentId}
+      tournamentId={tournamentId}
+      defaults={settings.welcome_defaults}
+      saved={settings.live_welcome}
+      onSaved={(content) => setSettings((current) => current ? {
+        ...current,
+        live_welcome: { ...content, enabled: current.live_welcome?.enabled },
+      } : current)}
+      onToggled={(value) => setSettings((current) => current ? {
+        ...current,
+        live_welcome: { ...current.live_welcome, enabled: value },
+      } : current)}
+    />
+  ) : null;
+  if (!enabled) return welcome;
 
   const display = resolveLiveDisplay(settings.live_display);
   const url = `${settings.base_url.replace(/\/$/, '')}/${settings.live_code}`;
@@ -370,10 +402,20 @@ export function ProjectorCard({ tournamentId, tournamentName }: { tournamentId: 
             <ThemedText variant="label" muted>
               Preview
             </ThemedText>
-            <Preview d={display} title={tournamentName} />
+            <View style={styles.wrap}>
+              {SCREEN_SHAPES.map((s) => (
+                <Chip key={s.label} label={s.label} selected={previewShape === s.value} onPress={() => setPreviewShape(s.value)} />
+              ))}
+            </View>
+            <Preview d={display} title={tournamentName} shape={previewShape} />
+            <ThemedText variant="caption" muted>
+              The screen fits itself: courts are arranged and scoreboards stretched to fill whatever screen the link is opened on.
+            </ThemedText>
           </View>
         </>
       )}
+
+      {welcome}
 
       <BottomSheet visible={codeSheet} onClose={() => setCodeSheet(false)}>
         <SheetScrollView contentContainerStyle={{ gap: Spacing.md, paddingBottom: Spacing.lg }} keyboardShouldPersistTaps="handled">

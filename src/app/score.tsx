@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderBack } from '@/components/HeaderBack';
 import { LivePill } from '@/components/live/LivePill';
+import { WelcomeToggle } from '@/components/live/WelcomeToggle';
 import { EmptyReveal } from '@/components/motion/EmptyReveal';
 import { ThemedRefreshControl } from '@/components/motion/ThemedRefreshControl';
 import { SkeletonList, TournamentCardSkeleton } from '@/components/skeletons';
@@ -79,7 +80,7 @@ export default function ToScoreScreen() {
   const insets = useSafeAreaInsets();
   const scorerUi = useFlag('organizations', false);
   const liveOn = useFlag('live_scoring', false);
-  const { matches, loading, error, refreshing, refresh } = useScoringMatches(scorerUi && liveOn);
+  const { matches, welcomeTournaments, updateWelcome, loading, error, refreshing, refresh } = useScoringMatches(scorerUi && liveOn);
   const sections = useMemo(() => group(matches ?? []), [matches]);
   const header = (
     <Stack.Screen
@@ -115,15 +116,30 @@ export default function ToScoreScreen() {
         contentContainerStyle={[styles.list, { paddingBottom: Spacing.lg + insets.bottom }]}
         refreshControl={<ThemedRefreshControl refreshing={refreshing} onRefresh={refresh} />}
         ListHeaderComponent={
-          error ? (
-            <View style={[styles.error, { borderColor: theme.error }]}>
-              <ThemedText style={{ fontWeight: '700' }}>
-                {matches ? 'Showing saved list' : 'Couldn’t load your matches'}
-              </ThemedText>
-              <ThemedText variant="caption" muted>{error}</ThemedText>
-              <Button label="Try again" variant="secondary" onPress={() => void refresh()} />
-            </View>
-          ) : null
+          <>
+            {error ? (
+              <View style={[styles.error, { borderColor: theme.error }]}>
+                <ThemedText style={{ fontWeight: '700' }}>
+                  {matches ? 'Showing saved list' : 'Couldn’t load your matches'}
+                </ThemedText>
+                <ThemedText variant="caption" muted>{error}</ThemedText>
+                <Button label="Try again" variant="secondary" onPress={() => void refresh()} />
+              </View>
+            ) : null}
+            {welcomeTournaments.length ? (
+              <View style={styles.welcome}>
+                {welcomeTournaments.map((t) => (
+                  <WelcomeToggle
+                    key={t.id}
+                    tournamentId={t.id}
+                    tournamentName={t.name}
+                    value={t.enabled}
+                    onChanged={(value) => updateWelcome(t.id, value)}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </>
         }
         ListEmptyComponent={
           loading ? (
@@ -144,6 +160,7 @@ export default function ToScoreScreen() {
 
 const styles = StyleSheet.create({
   list: { flexGrow: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', padding: Spacing.md },
+  welcome: { gap: Spacing.sm, marginBottom: Spacing.md },
   sectionTitle: { marginTop: Spacing.sm, marginBottom: Spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderWidth: 1.5, borderRadius: Radius.lg, padding: Spacing.md, minHeight: 84 },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginTop: 4 },

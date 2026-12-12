@@ -241,7 +241,7 @@ export default function TournamentManageScreen() {
 
       {orgMode && <ShowOnScreen detail={detail} />}
 
-      <ProjectorCard tournamentId={id} tournamentName={t.name} />
+      <ProjectorCard tournamentId={id} tournamentName={t.name} tournamentUpdatedAt={t.updated_at} />
 
       {orgMode ? (
         <CoOrganizers detail={detail} onChanged={refresh} />

@@ -27,6 +27,9 @@ export type ScoringMatch = {
   my_role: 'scorer' | 'manager';
 };
 
+export type ScoringWelcomeTournament = { id: string; name: string; enabled: boolean };
+export type ScoringQueue = { matches: ScoringMatch[]; welcomeTournaments: ScoringWelcomeTournament[] };
+
 export type MatchScorer = { recorded_by: string | null; scoring_now: string | null };
 export type EntryFieldType = 'text' | 'email' | 'phone' | 'number' | 'select';
 export type TournamentMatchStatus =

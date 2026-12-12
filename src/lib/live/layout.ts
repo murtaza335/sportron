@@ -2,6 +2,8 @@
  * Projector tile layout (docs/live-match/PLAN.md §9.3). Pure: used by the projector site and by the organiser's
  * preview in the app, so what they see in the app is what the hall shows.
  */
+import { boardCover } from './scoreboard/shapes';
+
 export type LayoutMode = 'auto' | 'row' | 'grid';
 
 export interface Grid {
@@ -9,24 +11,42 @@ export interface Grid {
   rows: number;
 }
 
-/** Grid for `n` tiles on one page. `aspect` = screen width / height. */
+/**
+ * Grid for `n` tiles on one page. `aspect` = width / height of the area the tiles share (not the whole window).
+ *
+ * `auto` picks the grid where the scoreboards cover the most of that area: every column count is tried and scored by
+ * the area the boards really draw in their tiles (`boardCover`), so it is the screen's shape that decides, never a table
+ * of match counts. `row` and `grid` are the organiser's explicit overrides.
+ */
 export function gridFor(n: number, mode: LayoutMode, aspect: number): Grid {
   const count = Math.max(1, n);
-  if (aspect < 1) {
-    // portrait: stack
-    const cols = count <= 3 ? 1 : 2;
-    return { cols, rows: Math.ceil(count / cols) };
-  }
-  if (mode === 'row') {
+  if (mode === 'row' && aspect >= 1) {
     const cols = Math.min(count, 4);
     return { cols, rows: Math.ceil(count / cols) };
   }
-  if (count === 1) return { cols: 1, rows: 1 };
-  if (count === 2) return { cols: 2, rows: 1 };
-  if (count === 3) return mode === 'grid' ? { cols: 2, rows: 2 } : { cols: 3, rows: 1 };
-  if (count === 4) return mode === 'auto' && aspect >= 1.9 ? { cols: 4, rows: 1 } : { cols: 2, rows: 2 };
-  if (count <= 6) return { cols: 3, rows: 2 };
-  return { cols: 4, rows: Math.ceil(count / 4) };
+  if (mode === 'grid' && aspect >= 1 && count >= 3) {
+    const cols = count <= 4 ? 2 : count <= 6 ? 3 : 4;
+    return { cols, rows: Math.ceil(count / cols) };
+  }
+  return bestFit(count, aspect > 0 && Number.isFinite(aspect) ? aspect : 16 / 9);
+}
+
+/** The grid whose boards cover the most of an `aspect` × 1 area. Near-ties: fewer empty cells, then more columns. */
+export function bestFit(count: number, aspect: number): Grid & { cover: number } {
+  let best: (Grid & { cover: number; empty: number }) | null = null;
+  for (let cols = 1; cols <= count; cols++) {
+    const rows = Math.ceil(count / cols);
+    if (Math.ceil(count / rows) !== cols) continue; // never a completely empty column
+    const cover = (count * boardCover(aspect / cols, 1 / rows)) / aspect;
+    const empty = cols * rows - count;
+    const better =
+      !best ||
+      cover > best.cover * 1.005 ||
+      (cover >= best.cover * 0.995 && (empty < best.empty || (empty === best.empty && cols > best.cols)));
+    if (better) best = { cols, rows, cover, empty };
+  }
+  const { cols, rows, cover } = best!;
+  return { cols, rows, cover };
 }
 
 export interface Pages<T> {

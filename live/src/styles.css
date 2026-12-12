@@ -111,3 +111,54 @@ body.idle { cursor: none; }
 .waiting-brand .mark { font-size: clamp(20px, 5vh, 56px); }
 .waiting p { font-size: clamp(18px, 4vh, 44px); color: var(--text); line-height: 1.4; }
 .waiting small { color: var(--muted); font-size: clamp(12px, 2vh, 20px); }
+
+.projector-stage { position: relative; height: 100%; }
+.projector-base { height: 100%; }
+.welcome {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  text-align: center;
+  color: var(--welcome-text);
+  background: linear-gradient(135deg, var(--welcome-start), var(--welcome-end));
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 250ms ease, visibility 0s linear 250ms;
+}
+.welcome-visible { visibility: visible; opacity: 1; transition-delay: 0s; }
+.welcome-cover, .welcome-poster, .welcome-shade { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.welcome-cover { object-fit: cover; }
+.welcome-shade { background: rgba(6, 12, 24, 0.75); }
+.welcome-poster { background: #090e1e; }
+.welcome-copy { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1.4vmin; width: 88%; overflow-wrap: anywhere; }
+.welcome-copy :is(h1, h2, p, ul) { margin: 0; }
+.welcome-logo { width: 24vmin; height: 12vmin; object-fit: contain; }
+.welcome-kicker, .welcome-guests h2 {
+  color: var(--welcome-muted);
+  font-size: clamp(12px, 2vmin, 56px);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.welcome-copy h1 { max-width: 100%; font-size: clamp(24px, 7.8vmin, 220px); line-height: 1.06; font-weight: 900; text-wrap: balance; }
+.welcome-subtitle { color: var(--welcome-muted); font-size: clamp(13px, 2.9vmin, 80px); line-height: 1.2; }
+.welcome-guests { width: 100%; margin-top: 2vmin; }
+.welcome-guests ul {
+  display: grid;
+  gap: 1.3vmin 3vmin;
+  max-width: 76em;
+  margin: 1.2vmin auto 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(11px, 2.2vmin, 60px);
+  line-height: 1.15;
+}
+.welcome-guests span { display: block; color: var(--welcome-muted); }
+@media (min-aspect-ratio: 6/5) {
+  .welcome-guests .welcome-guest-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.welcome .mark { position: absolute; background: rgba(9, 14, 30, 0.9); padding: 0.15em 0.45em; border-radius: 5px; }
+@media (prefers-reduced-motion: reduce) { .welcome { transition: none; } }

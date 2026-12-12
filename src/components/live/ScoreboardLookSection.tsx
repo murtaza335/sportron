@@ -15,6 +15,7 @@ import { alert } from '@/lib/alert';
 import { haptics } from '@/lib/haptics';
 import {
   autoShortName,
+  boardHeightFor,
   boardModel,
   boardPicture,
   boardSportOf,
@@ -224,6 +225,8 @@ export function ScoreboardLookSection({
   const [modules, setModules] = useState<TournamentModuleSummary[]>([]);
   const [moduleId, setModuleId] = useState<string | null>(null);
   const [previewSport, setPreviewSport] = useState<BoardSport>('volleyball');
+  // preview only: a 4:3 screen gets the taller board the projector draws for it
+  const [previewShape, setPreviewShape] = useState<'wide' | 'standard'>('wide');
   const [namesOpen, setNamesOpen] = useState(false);
   const [now] = useState(() => Date.now());
 
@@ -296,8 +299,8 @@ export function ScoreboardLookSection({
   const picture = useMemo(() => {
     const sample = sampleBoardMatch(sport, now, undefined, moduleId ?? 'preview');
     const model = boardModel(sample.match, sample.now);
-    return model ? boardPicture(model, resolveBoardStyle(draft, moduleId)) : null;
-  }, [sport, now, draft, moduleId]);
+    return model ? boardPicture(model, resolveBoardStyle(draft, moduleId), boardHeightFor(previewShape === 'wide' ? 16 / 9 : 4 / 3)) : null;
+  }, [sport, now, draft, moduleId, previewShape]);
 
   return (
     <View style={[styles.box, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
@@ -321,6 +324,13 @@ export function ScoreboardLookSection({
               {modules.map((m) => (
                 <Chip key={m.id} label={m.name} selected={moduleId === m.id} onPress={() => setModuleId(m.id)} />
               ))}
+            </View>
+            <ThemedText variant="caption" muted>
+              Screen shape (preview only — every screen fits itself)
+            </ThemedText>
+            <View style={styles.wrap}>
+              <Chip label="16:9" selected={previewShape === 'wide'} onPress={() => setPreviewShape('wide')} />
+              <Chip label="4:3" selected={previewShape === 'standard'} onPress={() => setPreviewShape('standard')} />
             </View>
             {!moduleId && (
               <>

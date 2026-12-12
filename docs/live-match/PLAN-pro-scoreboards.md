@@ -263,7 +263,7 @@ Also left for later: table-tennis expedite system (T6).
   older app build that reads rules saved by a newer one keeps behaving as it did.
 - Short names are written by their own RPC (`set_entry_short_name`) instead of a new parameter on the entry RPCs, so no
   existing function signature changes.
-- Scoreboards are drawn from one pure layout (a list of shapes on a 1600 × 900 canvas) rendered as SVG by both the
+- Scoreboards are drawn from one pure layout (a list of shapes on a 1600 × 900 canvas; since Dec 2026 the canvas can be up to 1600 high so the board fills a near-square tile — [`PLAN-screen-fit.md`](PLAN-screen-fit.md)) rendered as SVG by both the
   projector and the app, so the organiser's preview is exactly what the hall shows. The seven-segment digits are drawn
   as shapes; no font file is needed.
 

@@ -1,4 +1,4 @@
-import { boardModel, boardNeedsFastTick, boardPicture, resolveBoardStyle, type BoardPicture, type LiveBoard, type LiveDisplaySettings, type LiveMatch } from '@live-engine';
+import { boardHeightFor, boardModel, boardNeedsFastTick, boardPicture, resolveBoardStyle, type BoardPicture, type LiveBoard, type LiveDisplaySettings, type LiveMatch } from '@live-engine';
 import { memo, useEffect, useState } from 'react';
 import { useNow } from './hooks';
 
@@ -49,13 +49,15 @@ export interface ProBoardProps {
   offset: number;
   /** "waiting for scorer" and similar. */
   note: string | null;
+  /** The tile's width / height: the board's canvas follows it so the board fills the tile. */
+  aspect: number;
 }
 
-function ProBoardView({ match, display, offset, note }: ProBoardProps) {
+function ProBoardView({ match, display, offset, note, aspect }: ProBoardProps) {
   const now = useBoardNow(match, offset);
   const model = boardModel(match, now + offset);
   if (!model) return null;
-  const picture = boardPicture(model, resolveBoardStyle(display.board, match.module_id));
+  const picture = boardPicture(model, resolveBoardStyle(display.board, match.module_id), boardHeightFor(aspect));
   return (
     <div className="board" style={{ background: picture.background }}>
       <Picture picture={picture} />

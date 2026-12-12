@@ -18,3 +18,4 @@ export * from './boardTypes';
 export * from './boardState';
 export * from './layout';
 export * from './scoreboard';
+export * from './welcome';
