@@ -601,20 +601,43 @@ const scoreTo = (a, b) => {
 {
   const wide = 16 / 9;
   const g = (n, mode = 'auto', aspect = wide) => { const r = L.gridFor(n, mode, aspect); return [r.cols, r.rows]; };
+  // auto = the grid where the boards cover the most of the area (PLAN-screen-fit.md): the shape decides, not the count
   eq(g(1), [1, 1], '1 tile = full screen');
-  eq(g(2), [2, 1], '2 tiles side by side');
-  eq(g(3), [3, 1], '3 tiles side by side in ONE row');
+  eq(g(2), [2, 1], '2 tiles side by side on 16:9');
+  eq(g(3), [2, 2], '3 tiles on 16:9 = 2x2 (covers more than one thin row)');
   eq(g(4), [2, 2], '4 tiles on 16:9 = 2x2');
-  eq(g(4, 'auto', 2.1), [4, 1], '4 tiles on a very wide screen = one row');
+  eq(g(4, 'auto', 2.4), [2, 2], '4 tiles on a laptop-shaped area = 2x2, not 4 thin columns');
+  eq(g(3, 'auto', 2.4), [3, 1], '3 tiles on a very wide area = one row');
+  eq(g(2, 'auto', 2.4), [2, 1], '2 tiles on a very wide area = side by side');
   eq(g(5), [3, 2], '5 tiles = 3x2');
   eq(g(6), [3, 2], '6 tiles = 3x2');
   eq(g(7), [4, 2], '7 tiles = 4x2');
   eq(g(8), [4, 2], '8 tiles = 4x2');
+  eq(g(2, 'auto', 1.5), [2, 1], '4:3 screen: 2 tiles side by side (tall boards)');
+  eq(g(3, 'auto', 1.5), [2, 2], '4:3 screen: 3 tiles = 2x2');
+  eq(g(6, 'auto', 1.25), [2, 3], 'square-ish screen: 6 tiles = 2x3');
+  eq(g(2, 'auto', 1), [1, 2], 'square screen: 2 tiles stacked');
   eq(g(3, 'grid'), [2, 2], 'grid mode forces rows and columns');
+  eq(g(7, 'grid'), [4, 2], 'grid mode keeps 4 columns for 7');
   eq(g(4, 'row'), [4, 1], 'row mode puts 4 in one row');
   eq(g(6, 'row'), [4, 2], 'row mode wraps beyond 4');
   eq(g(3, 'auto', 0.6), [1, 3], 'portrait stacks up to 3');
   eq(g(5, 'auto', 0.6), [2, 3], 'portrait uses 2 columns above 3');
+  eq(g(0), [1, 1], 'no tiles = one cell');
+  eq(g(2, 'auto', NaN), [2, 1], 'unknown shape = treated as 16:9');
+  for (const a of [0.5, 0.8, 1, 1.25, 1.5, 1.78, 2.1, 2.4, 3]) {
+    for (let n = 1; n <= 8; n++) {
+      const r = L.gridFor(n, 'auto', a);
+      ok(r.cols * r.rows >= n && Math.ceil(n / r.rows) === r.cols && Math.ceil(n / r.cols) === r.rows, `grid ${n} @ ${a} has room and no empty row or column`);
+      // auto is never worse than any other grid
+      let best = 0;
+      for (let c = 1; c <= n; c++) best = Math.max(best, n * L.boardCover(a / c, 1 / Math.ceil(n / c)));
+      ok(L.bestFit(n, a).cover * a >= best * 0.995, `grid ${n} @ ${a} covers the most`);
+    }
+  }
+  eq([L.boardHeightFor(16 / 9), L.boardHeightFor(4 / 3), L.boardHeightFor(1), L.boardHeightFor(0.5), L.boardHeightFor(3), L.boardHeightFor(NaN)], [900, 1200, 1600, 1600, 900, 900], 'board canvas follows the tile between 16:9 and 1:1');
+  eq([L.boardCover(16, 9), L.boardCover(4, 3), L.boardCover(1, 1)], [144, 12, 1], 'a tile between 16:9 and 1:1 is covered completely');
+  eq(Math.round(L.boardCover(1, 2) * 100) / 100, 1, 'a portrait tile is covered by a square board');
   const pg = L.paginate([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 4);
   eq([pg.pages.length, pg.pages[2], pg.perPage], [3, [9, 10], 4], 'paginate keeps order');
   eq(L.paginate([], 6).pages, [[]], 'empty = one empty page');
@@ -1020,8 +1043,33 @@ const inside = (pic, name) => {
       const left = s.anchor === 'start' ? s.x : s.anchor === 'end' ? s.x - w : s.x - w / 2;
       xs.push(left, left + w); ys.push(s.y - s.size * 0.75, s.y);
     }
-    const bad = [...xs, ...ys].some((n) => !Number.isFinite(n)) || Math.min(...xs) < -1 || Math.max(...xs) > 1601 || Math.min(...ys) < -1 || Math.max(...ys) > 901;
+    const bad = [...xs, ...ys].some((n) => !Number.isFinite(n)) || Math.min(...xs) < -1 || Math.max(...xs) > pic.width + 1 || Math.min(...ys) < -1 || Math.max(...ys) > pic.height + 1;
     if (bad) ok(false, `${name}: shape leaves the canvas ${JSON.stringify(s)}`);
+  }
+  passed++;
+};
+/** No text overlaps other text (names, labels and numbers stay readable at every canvas height). */
+const readable = (pic, name) => {
+  const boxes = pic.shapes.filter((s) => s.k === 'text' && s.text.trim()).map((s) => {
+    const w = L.textWidth(s.text, s.size);
+    const left = s.anchor === 'start' ? s.x : s.anchor === 'end' ? s.x - w : s.x - w / 2;
+    return { s, l: left, r: left + w, t: s.y - s.size * 0.7, b: s.y };
+  });
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      const ix = Math.min(a.r, b.r) - Math.max(a.l, b.l), iy = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+      if (ix > 4 && iy > 4) ok(false, `${name}: "${a.s.text}" overlaps "${b.s.text}"`);
+    }
+  passed++;
+};
+/** A taller canvas never cuts a text with an ellipsis that was whole at 16:9. */
+const noNewCuts = (m, now, style, name) => {
+  const base = new Set(L.boardPicture(L.boardModel(m, now), style).shapes.filter((s) => s.k === 'text').map((s) => s.text));
+  for (const h of [1050, 1200, 1400, 1600]) {
+    for (const s of L.boardPicture(L.boardModel(m, now), style, h).shapes) {
+      if (s.k === 'text' && s.text.endsWith('…') && !base.has(s.text)) ok(false, `${name} @${h}: "${s.text}" is cut`);
+    }
   }
   passed++;
 };
@@ -1030,7 +1078,14 @@ const everySetting = (m, now, name) => {
     for (const scale of [70, 100, 160]) {
       for (const players of [undefined, true, false]) {
         const style = L.resolveBoardStyle({ theme, name_scale: scale, score_scale: Math.min(scale, 140), clock_scale: Math.min(scale, 140), show: players === undefined ? {} : { players } });
-        inside(L.boardPicture(L.boardModel(m, now), style), `${name} ${theme} ${scale} ${players}`);
+        // every canvas height a tile can ask for (16:9 … 1:1)
+        for (const h of [undefined, 1050, 1200, 1400, 1600]) {
+          const pic = L.boardPicture(L.boardModel(m, now), style, h);
+          if (h) eq(pic.height, h, `${name} canvas is ${h} high`);
+          inside(pic, `${name} ${theme} ${scale} ${players} @${h ?? 900}`);
+          readable(pic, `${name} ${theme} ${scale} ${players} @${h ?? 900}`);
+        }
+        noNewCuts(m, now, style, `${name} ${theme} ${scale} ${players}`);
       }
     }
   }

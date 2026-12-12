@@ -22,6 +22,8 @@ export interface TileProps {
   showFinal: boolean;
   /** Professional scoreboards are switched on for this board. */
   pro: boolean;
+  /** `?shape=` correction: the screen's real shape ÷ the shape the browser reports (1 = trust the browser). */
+  shapeFix: number;
 }
 
 const fmtTime = (iso: string | null): string => {
@@ -68,7 +70,7 @@ function SideBlock({ m, side, big, name, winner, dim }: { m: LiveMatch; side: Si
   );
 }
 
-function TileView({ tile, next, display, offset, showFinal, pro }: TileProps) {
+function TileView({ tile, next, display, offset, showFinal, pro, shapeFix }: TileProps) {
   const [ref, size] = useSize<HTMLDivElement>();
   const now = useNow();
   const m = tile.matches[0] as LiveMatch | undefined;
@@ -110,7 +112,13 @@ function TileView({ tile, next, display, offset, showFinal, pro }: TileProps) {
     const notes = [stale ? 'Waiting for scorer' : null, liveCount > 1 ? `${liveCount} matches on this court` : null].filter(Boolean);
     return (
       <div className={`tile pro ${final ? 'final' : 'live'}`} ref={ref}>
-        <ProBoard match={display.show_court ? m : { ...m, court: null }} display={display} offset={offset} note={notes.join(' · ') || null} />
+        <ProBoard
+          match={display.show_court ? m : { ...m, court: null }}
+          display={display}
+          offset={offset}
+          note={notes.join(' · ') || null}
+          aspect={size.h > 0 ? (size.w / size.h) * shapeFix : 16 / 9}
+        />
       </div>
     );
   }
@@ -150,5 +158,6 @@ export const Tile = memo(
     a.display === b.display &&
     a.offset === b.offset &&
     a.showFinal === b.showFinal &&
-    a.pro === b.pro,
+    a.pro === b.pro &&
+    a.shapeFix === b.shapeFix,
 );

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** Size of an element (ResizeObserver, with a window-resize fallback for old browsers). */
-export function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: number; h: number }] {
+/**
+ * Size of an element (ResizeObserver, with a window-resize fallback for old browsers). Pass `mounted` when the element
+ * is rendered conditionally, so measuring starts once it appears.
+ */
+export function useSize<T extends HTMLElement>(mounted = true): [React.RefObject<T | null>, { w: number; h: number }] {
   const ref = useRef<T | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -19,7 +22,7 @@ export function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { 
     }
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, []);
+  }, [mounted]);
   return [ref, size];
 }
 

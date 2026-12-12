@@ -10,7 +10,7 @@ import {
   type LiveMatch,
 } from '@live-engine';
 import { useEffect, useMemo, useState } from 'react';
-import { useAspect, useIdleCursor, useNow, useWakeLock } from './hooks';
+import { useAspect, useIdleCursor, useNow, useSize, useWakeLock } from './hooks';
 import { Mark } from './Mark';
 import { Qr } from './Qr';
 import { Tile } from './Tile';
@@ -21,6 +21,8 @@ export interface WallParams {
   module: string | null;
   layout: LayoutMode | null;
   max: number | null;
+  /** `?shape=4:3`: the screen's real shape when the browser reports a misleading size (overscanning TVs). */
+  shape: number | null;
 }
 
 const ROTATE_MS = 15_000;
@@ -39,7 +41,7 @@ const clockTime = (iso: string | null): string => {
 
 export function Wall({ board, offset, status, params }: { board: LiveBoard; offset: number; status: 'live' | 'polling' | 'offline'; params: WallParams }) {
   const now = useNow();
-  const aspect = useAspect();
+  const windowAspect = useAspect();
   useWakeLock();
   useIdleCursor();
   const display = useMemo(() => resolveLiveDisplay(board.display), [board.display]);
@@ -61,6 +63,9 @@ export function Wall({ board, offset, status, params }: { board: LiveBoard; offs
       ? built.filter((t) => t.matches.length > 0)
       : built;
 
+  // the tiles share the area between the header and the footer: that area's shape decides the grid
+  const [gridRef, gridSize] = useSize<HTMLElement>(tiles.length > 0);
+
   // 3. pages
   const { pages, perPage } = paginate(tiles, params.max ?? display.max_per_page);
   const [page, setPage] = useState(0);
@@ -72,6 +77,10 @@ export function Wall({ board, offset, status, params }: { board: LiveBoard; offs
   }, [pageCount]);
   const current = pages[Math.min(page, pageCount - 1)] ?? [];
   const mode = params.layout ?? display.layout;
+  const measured = gridSize.w > 0 && gridSize.h > 0 ? gridSize.w / gridSize.h : windowAspect;
+  // a forced screen shape scales everything measured by how far the browser's window is off from it
+  const shapeFix = params.shape ? params.shape / windowAspect : 1;
+  const aspect = measured * shapeFix;
   const g = gridFor(Math.max(1, current.length), mode, aspect);
 
   const nextFor = (key: string): LiveMatch | null => board.up_next.find((m) => courtKey(m.court) === key) ?? null;
@@ -81,7 +90,8 @@ export function Wall({ board, offset, status, params }: { board: LiveBoard; offs
   const upNext = display.show_up_next ? board.up_next.slice(0, 4) : [];
   const results = display.show_recent ? board.recent.slice(0, 3) : [];
   const promo = (display.show_app_promo || board.brand?.locked) && board.app_link;
-  const compact = tiles.length >= 5;
+  // tiles under half the screen's height get the compact header / footer, so the boards keep the space
+  const compact = g.rows >= 2;
 
   return (
     <div className={`wall${compact ? ' compact' : ''}`}>
@@ -106,9 +116,9 @@ export function Wall({ board, offset, status, params }: { board: LiveBoard; offs
           <small>Scores appear here the moment a referee starts a match.</small>
         </div>
       ) : (
-        <main className="grid" style={{ gridTemplateColumns: `repeat(${g.cols}, 1fr)`, gridTemplateRows: `repeat(${g.rows}, 1fr)` }}>
+        <main className="grid" ref={gridRef} style={{ gridTemplateColumns: `repeat(${g.cols}, 1fr)`, gridTemplateRows: `repeat(${g.rows}, 1fr)` }}>
           {current.map((t) => (
-            <Tile key={t.key} tile={t} next={t.pinned || !t.matches.length ? nextFor(t.key) : null} display={display} offset={offset} showFinal={showFinal(t.matches[0])} pro={!!board.pro_boards} />
+            <Tile key={t.key} tile={t} next={t.pinned || !t.matches.length ? nextFor(t.key) : null} display={display} offset={offset} showFinal={showFinal(t.matches[0])} pro={!!board.pro_boards} shapeFix={shapeFix} />
           ))}
         </main>
       )}

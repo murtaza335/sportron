@@ -6,6 +6,27 @@
 export const BOARD_W = 1600;
 export const BOARD_H = 900;
 
+/**
+ * The canvas is always 1600 wide; its height follows the tile so the board fills it (docs/live-match/PLAN-screen-fit.md).
+ * Wider than 16:9 → 900 high (letterboxed left/right); between 16:9 and 1:1 → exactly the tile's shape; taller → 1600.
+ */
+export const BOARD_MIN_H = BOARD_H;
+export const BOARD_MAX_H = 1600;
+
+/** Canvas height for a tile of this width / height. */
+export function boardHeightFor(tileAspect: number): number {
+  if (!Number.isFinite(tileAspect) || tileAspect <= 0) return BOARD_H;
+  return Math.round(Math.min(BOARD_MAX_H, Math.max(BOARD_MIN_H, BOARD_W / tileAspect)));
+}
+
+/** Area of a `w` × `h` tile the board covers once its canvas follows the tile (same units as w, h). */
+export function boardCover(w: number, h: number): number {
+  if (w <= 0 || h <= 0) return 0;
+  const a = BOARD_W / boardHeightFor(w / h);
+  const bw = Math.min(w, h * a);
+  return (bw * bw) / a;
+}
+
 export type Anchor = 'start' | 'middle' | 'end';
 
 export type Shape =
