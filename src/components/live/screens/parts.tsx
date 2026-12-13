@@ -52,7 +52,18 @@ export const screenStyles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
   row: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  courtRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   input: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.md, fontSize: 16 },
+  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  preview: { aspectRatio: 16 / 9, borderRadius: Radius.md, borderWidth: 1, padding: 8, gap: 4, overflow: 'hidden' },
+  pvTitle: { color: '#fff', fontWeight: '800', fontSize: 11, textAlign: 'center' },
+  pvGrid: { flex: 1, gap: 4 },
+  pvRow: { flex: 1, flexDirection: 'row', gap: 4 },
+  pvTile: { flex: 1, backgroundColor: '#161A22', borderRadius: 6, padding: 4, justifyContent: 'center' },
+  pvCourt: { color: '#94A3B8', fontSize: 8, fontWeight: '800' },
+  pvName: { color: '#E2E8F0', fontSize: 8, fontWeight: '700' },
+  pvScore: { color: '#fff', fontSize: 10, fontWeight: '900' },
+  pvFoot: { color: '#94A3B8', fontSize: 8, textAlign: 'center' },
 });
 
 const styles = StyleSheet.create({
