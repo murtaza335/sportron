@@ -68,6 +68,10 @@
       "destination": "/tournament/[id]/fields"
     },
     {
+      "source": "/tournament/:id/screens",
+      "destination": "/tournament/[id]/screens"
+    },
+    {
       "source": "/tournament/:id/manage",
       "destination": "/tournament/[id]/manage"
     },

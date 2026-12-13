@@ -9,6 +9,8 @@ const h = (path: string) => path as unknown as Href;
 export const tournamentRoutes = {
   tournament: (id: string) => h(`/tournament/${id}`),
   manage: (id: string) => h(`/tournament/${id}/manage`),
+  /** Every screen setting: venue TVs, projector link, look, welcome screen. */
+  screens: (id: string) => h(`/tournament/${id}/screens`),
   fields: (id: string) => h(`/tournament/${id}/fields`),
   moduleForm: (id: string, moduleId?: string) =>
     h(`/tournament/${id}/module-form${moduleId ? `?moduleId=${moduleId}` : ''}`),

@@ -1,15 +1,14 @@
 import { pickImage as pickImageUri } from '@/lib/pickImage';
-import { ChevronRight, FileText, Image as ImageIcon, X } from 'lucide-react-native';
+import { ChevronRight, FileText, Image as ImageIcon, Tv, X } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DateTimeField } from '@/components/tournaments/DateTimeField';
-import { ProjectorCard } from '@/components/live/ProjectorCard';
+import { manageRowSummary } from '@/components/live/screens/summaries';
 import { CoOrganizers } from '@/components/organize/CoOrganizers';
 import { OrgLifecycle } from '@/components/organize/OrgLifecycle';
-import { ShowOnScreen } from '@/components/organize/ShowOnScreen';
 import { SuspendedBanner } from '@/components/organize/parts';
 import { FormField, PillSelect, SectionLabel, TextField } from '@/components/tournaments/form';
 import { PromoManageSection } from '@/components/tournaments/PromoManageSection';
@@ -20,6 +19,7 @@ import { ThemedText } from '@/components/ui/Text';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useFlag } from '@/contexts/RemoteConfigContext';
 import { useTheme } from '@/hooks/use-theme';
+import { useLiveSettings } from '@/hooks/useLiveSettings';
 import { invalidateTournamentsCache } from '@/hooks/useTournaments';
 import { useTournament } from '@/hooks/useTournament';
 import { alert } from '@/lib/alert';
@@ -47,9 +47,11 @@ export default function TournamentManageScreen() {
   const [saving, setSaving] = useState(false);
 
   const orgUi = useFlag('organizations', false);
+  const liveEnabled = useFlag('live_scoring', false);
 
   const tournament = detail?.tournament;
   const updatedAt = tournament?.updated_at;
+  const live = useLiveSettings(id, updatedAt);
   useEffect(() => {
     // keep the form in sync with the server values after load / save
     if (!tournament) return;
@@ -93,6 +95,13 @@ export default function TournamentManageScreen() {
     iso(endsAt) !== (t.ends_at ? new Date(t.ends_at).toISOString() : null) ||
     status !== t.status;
   const canSave = dirty && nameOk && datesOk && !saving;
+
+  // Show the Screens row when the Screens page would have at least one card (see PLAN-manage-screens §4).
+  const liveReady = liveEnabled && !!live.settings;
+  const showScreensRow = orgMode || (live.loading ? liveEnabled : !!live.settings && (liveEnabled || live.settings.can_edit_welcome));
+  const screensSummary =
+    manageRowSummary({ liveEnabled: liveReady, livePublic: live.settings?.live_public, liveCode: live.settings?.live_code, hasVenueTvs: orgMode }) ??
+    (live.settings?.can_edit_welcome ? 'Welcome screen' : null);
 
   const pickImage = async () => {
     const uri = await pickImageUri();
@@ -139,6 +148,8 @@ export default function TournamentManageScreen() {
       {orgMode && (
         <OrgLifecycle detail={detail} onChanged={refresh} onDeleted={() => router.replace(tournamentRoutes.organize(t.organization_id!))} />
       )}
+      <View style={styles.group}>
+        <SectionLabel>Details</SectionLabel>
       <FormField label="Cover image">
         {imageUri ? (
           <View>
@@ -203,7 +214,10 @@ export default function TournamentManageScreen() {
       )}
 
       <Button label="Save changes" onPress={save} disabled={!canSave} loading={saving} />
+      </View>
 
+      <View style={styles.group}>
+        <SectionLabel>Setup</SectionLabel>
       <Pressable
         onPress={() => router.push(tournamentRoutes.fields(id))}
         style={({ pressed }) => [styles.linkRow, { backgroundColor: theme.backgroundElement, borderColor: theme.border }, pressed && { opacity: 0.7 }]}
@@ -238,16 +252,35 @@ export default function TournamentManageScreen() {
       </View>
 
       <PromoManageSection tournamentId={id} />
+      </View>
 
-      {orgMode && <ShowOnScreen detail={detail} />}
-
-      <ProjectorCard tournamentId={id} tournamentName={t.name} tournamentUpdatedAt={t.updated_at} />
+      {showScreensRow && (
+        <View style={styles.group}>
+          <SectionLabel>Screens</SectionLabel>
+          <Pressable
+            onPress={() => router.push(tournamentRoutes.screens(id))}
+            style={({ pressed }) => [styles.linkRow, { backgroundColor: theme.backgroundElement, borderColor: theme.border }, pressed && { opacity: 0.7 }]}
+            accessibilityRole="button"
+          >
+            <Tv size={20} color={theme.text} strokeWidth={2} />
+            <View style={{ flex: 1 }}>
+              <ThemedText style={{ fontWeight: '600' }}>Screens & projector</ThemedText>
+              {screensSummary ? (
+                <ThemedText variant="caption" muted numberOfLines={1}>
+                  {screensSummary}
+                </ThemedText>
+              ) : null}
+            </View>
+            <ChevronRight size={18} color={theme.textSecondary} />
+          </Pressable>
+        </View>
+      )}
 
       {orgMode ? (
         <CoOrganizers detail={detail} onChanged={refresh} />
       ) : (
-      <View style={{ gap: Spacing.sm }}>
-        <SectionLabel>Tournament admins</SectionLabel>
+      <View style={styles.group}>
+        <SectionLabel>People</SectionLabel>
         <View style={styles.admins}>
           {detail.admins.map((a) => (
             <View key={a.id} style={styles.admin}>
@@ -270,6 +303,7 @@ const styles = StyleSheet.create({
   imageRemove: { position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   imageChange: { position: 'absolute', bottom: 8, right: 8, paddingHorizontal: 10, paddingVertical: 6, borderRadius: Radius.full },
   imagePicker: { height: 110, borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  group: { gap: Spacing.md },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.md },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between' },
   admins: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
