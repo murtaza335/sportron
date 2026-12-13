@@ -1,6 +1,6 @@
 import { SaveFormat } from 'expo-image-manipulator';
 import { ChevronDown, ChevronUp, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { WelcomePreview } from '@/components/live/WelcomePreview';
@@ -35,9 +35,11 @@ interface Props {
   saved: LiveWelcomeSettings;
   onSaved: (saved: LiveWelcomeSettings) => void;
   onToggled: (enabled: boolean) => void;
+  /** Reports whether there are unsaved edits (false again after saving or unmounting). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function WelcomeSection({ tournamentId, defaults, saved, onSaved, onToggled }: Props) {
+export function WelcomeSection({ tournamentId, defaults, saved, onSaved, onToggled, onDirtyChange }: Props) {
   const theme = useTheme();
   const [changes, setChanges] = useState<LiveWelcomeSettings>({});
   const [busy, setBusy] = useState(false);
@@ -48,6 +50,14 @@ export function WelcomeSection({ tournamentId, defaults, saved, onSaved, onToggl
   const dirty = (Object.keys(changes) as (keyof LiveWelcomeSettings)[]).some(
     (key) => JSON.stringify(changes[key] ?? null) !== JSON.stringify(saved[key] ?? null),
   );
+  const dirtyCallback = useRef(onDirtyChange);
+  useEffect(() => {
+    dirtyCallback.current = onDirtyChange;
+  });
+  useEffect(() => {
+    dirtyCallback.current?.(dirty);
+  }, [dirty]);
+  useEffect(() => () => dirtyCallback.current?.(false), []);
   const inputStyle = [styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }];
   const patch = (next: LiveWelcomeSettings) => {
     if (!busy) setChanges((current) => ({ ...current, ...next }));

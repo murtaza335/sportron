@@ -1,5 +1,5 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useLiveSettings } from '@/hooks/useLiveSettings';
 import { useTournament } from '@/hooks/useTournament';
 import { useTournamentFields } from '@/hooks/useTournamentFields';
+import { alert } from '@/lib/alert';
 import { resolveLiveDisplay } from '@/lib/live';
 import { setLiveDisplay } from '@/services/tournamentsLive';
 
@@ -36,6 +37,20 @@ export default function TournamentScreensScreen() {
   const { settings, loading: settingsLoading, setSettings, patchDisplay } = useLiveSettings(id, detail?.tournament.updated_at);
   const { fields } = useTournamentFields(id);
   const [openCards, setOpenCards] = useState<Set<CardKey>>(new Set());
+  const [welcomeDirty, setWelcomeDirty] = useState(false);
+  const navigation = useNavigation();
+
+  // Leaving the page with an unsaved welcome draft asks first (the draft is lost otherwise).
+  useEffect(() => {
+    if (!welcomeDirty) return;
+    return navigation.addListener('beforeRemove', (e) => {
+      e.preventDefault();
+      alert('Discard changes?', 'Your welcome screen edits have not been saved.', [
+        { text: 'Keep editing', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(e.data.action) },
+      ]);
+    });
+  }, [welcomeDirty, navigation]);
 
   if ((loading && !detail) || (!!detail && settingsLoading && !settings)) return <ActivityIndicator color={theme.text} style={{ marginTop: Spacing.xxl }} />;
   if (!detail || !isTournamentAdmin) {
@@ -49,13 +64,22 @@ export default function TournamentScreensScreen() {
 
   const t = detail.tournament;
   const orgMode = orgUi && !!t.organization_id;
-  const toggle = (key: CardKey) =>
+  const toggle = (key: CardKey) => {
+    // Closed content is unmounted, so collapsing the welcome card would drop an unsaved draft.
+    if (key === 'welcome' && welcomeDirty && openCards.has('welcome')) {
+      alert('Discard changes?', 'Your welcome screen edits have not been saved.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Discard', style: 'destructive', onPress: () => setOpenCards((prev) => { const next = new Set(prev); next.delete('welcome'); return next; }) },
+      ]);
+      return;
+    }
     setOpenCards((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+  };
 
   const showLive = liveEnabled && !!settings;
   const showContent = showLive && !!settings?.live_public;
@@ -124,6 +148,7 @@ export default function TournamentScreensScreen() {
               ...current,
               live_welcome: { ...current.live_welcome, enabled: value },
             } : current)}
+            onDirtyChange={setWelcomeDirty}
           />
         </SettingsCard>
       )}

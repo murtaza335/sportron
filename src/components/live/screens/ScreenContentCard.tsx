@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { SwitchRow, screenStyles as styles } from '@/components/live/screens/parts';
@@ -20,6 +21,16 @@ export function ScreenContentCard({ tournamentId, tournamentName, settings, patc
   const { fields } = useTournamentFields(tournamentId);
   const display = resolveLiveDisplay(settings.live_display);
   const publicFields = fields.filter((f) => f.is_public && !f.is_core && !f.archived_at);
+  // Saved on end-editing AND on blur, so collapsing the card while the field is focused still saves.
+  const typed = useRef<string | null>(null);
+  const sent = useRef<string | null>(null);
+  const commitTitle = () => {
+    if (typed.current === null) return;
+    const t = typed.current.trim();
+    if (t === (sent.current ?? display.title ?? '')) return;
+    sent.current = t;
+    void patch({ title: t || null });
+  };
   const input = [styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }];
 
   return (
@@ -67,10 +78,11 @@ export function ScreenContentCard({ tournamentId, tournamentName, settings, patc
         placeholder={tournamentName}
         placeholderTextColor={theme.placeholder}
         maxLength={60}
-        onEndEditing={(e) => {
-          const t = e.nativeEvent.text.trim();
-          if (t !== (display.title ?? '')) void patch({ title: t || null });
+        onChangeText={(text) => {
+          typed.current = text;
         }}
+        onEndEditing={commitTitle}
+        onBlur={commitTitle}
         style={input}
       />
     </View>
