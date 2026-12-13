@@ -49,10 +49,12 @@ function Preview({ d, title, shape }: { d: LiveDisplaySettings; title: string; s
 }
 
 /** Courts & layout: pinned courts, layout, courts per screen, final hold and a live preview. */
-export function CourtsLayoutCard({ tournamentName, settings, patch }: {
+export function CourtsLayoutCard({ tournamentName, settings, patch, bare }: {
   tournamentName: string;
   settings: LiveSettings;
   patch: (p: Partial<LiveDisplaySettings>) => Promise<void>;
+  /** No own border / title: used inside a SettingsCard that already has them. */
+  bare?: boolean;
 }) {
   const theme = useTheme();
   const [previewShape, setPreviewShape] = useState(SCREEN_SHAPES[0].value);
@@ -77,10 +79,12 @@ export function CourtsLayoutCard({ tournamentName, settings, patch }: {
   const input = [styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }];
 
   return (
-    <View style={[styles.box, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-      <ThemedText variant="label" muted>
-        Courts & layout
-      </ThemedText>
+    <View style={bare ? styles.bare : [styles.box, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+      {!bare && (
+        <ThemedText variant="label" muted>
+          Courts & layout
+        </ThemedText>
+      )}
       <ThemedText variant="caption" muted>
         Pinned courts always keep their place on the screen, in this order.
       </ThemedText>

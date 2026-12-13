@@ -24,6 +24,8 @@ const NON_SCREEN_PARENTS: Record<string, string> = {
 /** Parent route of a path (`/community/1/members` -> `/community/1`), `/` at the top. */
 function parentOf(pathname: string): Href {
   const parts = pathname.split('/').filter(Boolean);
+  // `/tournament/<id>/screens` is opened from Manage, so Back (after a refresh) goes there.
+  if (parts.length === 3 && parts[0] === 'tournament' && parts[2] === 'screens') return `/tournament/${parts[1]}/manage` as Href;
   parts.pop();
   // `/tournament/<id>/module` is not a screen (modules live at `/module/<moduleId>`): skip it.
   if (parts[parts.length - 1] === 'module') parts.pop();

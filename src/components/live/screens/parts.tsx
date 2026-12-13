@@ -50,6 +50,7 @@ export function SwitchRow({ label, hint, value, onChange, disabled }: { label: s
 
 export const screenStyles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
+  bare: { gap: Spacing.sm },
   row: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   courtRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

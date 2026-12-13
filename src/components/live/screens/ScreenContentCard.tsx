@@ -8,11 +8,13 @@ import { resolveLiveDisplay, type LiveDisplaySettings } from '@/lib/live';
 import type { LiveSettings } from '@/types';
 
 /** "What the screen shows": which details appear on the projector, plus its title. */
-export function ScreenContentCard({ tournamentId, tournamentName, settings, patch }: {
+export function ScreenContentCard({ tournamentId, tournamentName, settings, patch, bare }: {
   tournamentId: string;
   tournamentName: string;
   settings: LiveSettings;
   patch: (p: Partial<LiveDisplaySettings>) => Promise<void>;
+  /** No own border / title: used inside a SettingsCard that already has them. */
+  bare?: boolean;
 }) {
   const theme = useTheme();
   const { fields } = useTournamentFields(tournamentId);
@@ -21,10 +23,12 @@ export function ScreenContentCard({ tournamentId, tournamentName, settings, patc
   const input = [styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.inputBackground }];
 
   return (
-    <View style={[styles.box, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-      <ThemedText variant="label" muted>
-        What the screen shows
-      </ThemedText>
+    <View style={bare ? styles.bare : [styles.box, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+      {!bare && (
+        <ThemedText variant="label" muted>
+          What the screen shows
+        </ThemedText>
+      )}
       <SwitchRow label="School" hint="Under each name" value={display.show_school} onChange={(v) => void patch({ show_school: v })} />
       {publicFields.map((f) => {
         const on = display.show_fields.includes(f.id);
