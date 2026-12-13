@@ -123,6 +123,7 @@ export default function TournamentScreensScreen() {
       {showLook && settings && board && (
         <SettingsCard title="Scoreboard look" summary={lookSummary(board)} open={openCards.has('look')} onToggle={() => toggle('look')}>
           <ScoreboardLookSection
+            bare
             tournamentId={id}
             saved={board}
             onSave={async (board) => {
@@ -136,6 +137,7 @@ export default function TournamentScreensScreen() {
       {showWelcome && settings?.welcome_defaults && settings.live_welcome && (
         <SettingsCard title="Welcome screen" summary={welcomeSummary(settings.live_welcome)} open={openCards.has('welcome')} onToggle={() => toggle('welcome')}>
           <WelcomeSection
+            bare
             key={id}
             tournamentId={id}
             defaults={settings.welcome_defaults}

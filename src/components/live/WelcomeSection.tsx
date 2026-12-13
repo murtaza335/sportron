@@ -37,9 +37,11 @@ interface Props {
   onToggled: (enabled: boolean) => void;
   /** Reports whether there are unsaved edits (false again after saving or unmounting). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Inside a SettingsCard: no box or title of its own (the card draws them). */
+  bare?: boolean;
 }
 
-export function WelcomeSection({ tournamentId, defaults, saved, onSaved, onToggled, onDirtyChange }: Props) {
+export function WelcomeSection({ tournamentId, defaults, saved, onSaved, onToggled, onDirtyChange, bare }: Props) {
   const theme = useTheme();
   const [changes, setChanges] = useState<LiveWelcomeSettings>({});
   const [busy, setBusy] = useState(false);
@@ -125,8 +127,8 @@ export function WelcomeSection({ tournamentId, defaults, saved, onSaved, onToggl
   );
 
   return (
-    <View style={[styles.box, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-      <SectionLabel>Welcome screen</SectionLabel>
+    <View style={bare ? styles.bare : [styles.box, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+      {!bare && <SectionLabel>Welcome screen</SectionLabel>}
       <ThemedText variant="caption" muted>Fills the TV while no match is live.</ThemedText>
       <WelcomeToggle tournamentId={tournamentId} value={!!saved.enabled} onChanged={onToggled} />
       <SegmentedControl
@@ -212,6 +214,7 @@ export function WelcomeSection({ tournamentId, defaults, saved, onSaved, onToggl
 
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
+  bare: { gap: Spacing.sm },
   field: { gap: Spacing.xs },
   input: { minHeight: 44, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.sm, fontSize: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },

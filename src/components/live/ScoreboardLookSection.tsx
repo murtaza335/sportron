@@ -212,8 +212,11 @@ export function ScoreboardLookSection({
   tournamentId,
   saved,
   onSave,
+  bare,
 }: {
   tournamentId: string;
+  /** Inside a SettingsCard: no box or title of its own (the card draws them). */
+  bare?: boolean;
   /** `live_display.board` as stored on the server. */
   saved: BoardSettings;
   /** Stores the whole board setting; rejects when the server refuses it. */
@@ -303,10 +306,12 @@ export function ScoreboardLookSection({
   }, [sport, now, draft, moduleId, previewShape]);
 
   return (
-    <View style={[styles.box, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-      <ThemedText variant="label" muted>
-        Scoreboard look
-      </ThemedText>
+    <View style={bare ? styles.bare : [styles.box, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+      {!bare && (
+        <ThemedText variant="label" muted>
+          Scoreboard look
+        </ThemedText>
+      )}
       <ThemedText variant="caption" muted>
         Volleyball, basketball, badminton and table tennis. Set text sizes, names, colours and what the screen shows. Open screens change within a moment.
       </ThemedText>
@@ -439,6 +444,7 @@ export function ScoreboardLookSection({
 
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
+  bare: { gap: Spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, alignItems: 'center' },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   sticky: { paddingBottom: Spacing.sm },
