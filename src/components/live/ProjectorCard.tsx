@@ -1,8 +1,9 @@
 import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { BarButton } from '@/components/live/parts';
+import { Chip, HOLD_OPTIONS, SCREEN_SHAPES, SwitchRow } from '@/components/live/screens/parts';
 import { WelcomeSection } from '@/components/live/WelcomeSection';
 import { ScoreboardLookSection } from '@/components/live/ScoreboardLookSection';
 import { SheetScrollView } from '@/components/motion/Sheet';
@@ -13,57 +14,13 @@ import { ThemedText } from '@/components/ui/Text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useFlag } from '@/contexts/RemoteConfigContext';
 import { useTheme } from '@/hooks/use-theme';
+import { useLiveSettings } from '@/hooks/useLiveSettings';
 import { useTournamentFields } from '@/hooks/useTournamentFields';
 import { alert } from '@/lib/alert';
 import { gridFor, resolveLiveDisplay, type LiveDisplaySettings } from '@/lib/live';
 import { share } from '@/lib/share';
 import { friendlyTournamentError } from '@/lib/tournamentErrors';
-import { fetchLiveSettings, isLiveUnavailable, setLiveCode, setLiveDisplay, setLivePublic } from '@/services/tournamentsLive';
-import type { LiveSettings } from '@/types';
-
-const HOLD_OPTIONS = [
-  { value: 30, label: '30 s' },
-  { value: 60, label: '1 min' },
-  { value: 120, label: '2 min' },
-  { value: 300, label: '5 min' },
-];
-
-function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={[styles.chip, { borderColor: selected ? theme.accent : theme.border, backgroundColor: selected ? theme.accent : theme.backgroundElement }]}
-    >
-      <ThemedText style={{ color: selected ? '#fff' : theme.text, fontWeight: '700' }}>{label}</ThemedText>
-    </Pressable>
-  );
-}
-
-function SwitchRow({ label, hint, value, onChange, disabled }: { label: string; hint?: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.switchRow}>
-      <View style={{ flex: 1 }}>
-        <ThemedText style={{ fontWeight: '600' }}>{label}</ThemedText>
-        {hint ? (
-          <ThemedText variant="caption" muted>
-            {hint}
-          </ThemedText>
-        ) : null}
-      </View>
-      <Switch value={value} onValueChange={onChange} disabled={disabled} trackColor={{ true: theme.accent }} accessibilityLabel={label} />
-    </View>
-  );
-}
-
-/** Screen shapes the preview can show: most halls are 16:9, older screens are close to 4:3. */
-const SCREEN_SHAPES = [
-  { value: 16 / 9, label: '16:9 screen' },
-  { value: 4 / 3, label: '4:3 screen' },
-];
+import { setLiveCode, setLiveDisplay, setLivePublic } from '@/services/tournamentsLive';
 
 /**
  * A miniature of the projector in the chosen screen shape, drawn with the same layout rule the hall uses. The title
@@ -118,27 +75,12 @@ export function ProjectorCard({ tournamentId, tournamentName, tournamentUpdatedA
   const proBoards = useFlag('pro_scoreboards', false);
   const [previewShape, setPreviewShape] = useState(SCREEN_SHAPES[0].value);
   const { fields } = useTournamentFields(tournamentId);
-  const [settings, setSettings] = useState<LiveSettings | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
+  const { settings, unavailable, setSettings, patchDisplay: patch } = useLiveSettings(tournamentId, tournamentUpdatedAt);
   const [busy, setBusy] = useState(false);
   const [codeSheet, setCodeSheet] = useState(false);
   const [custom, setCustom] = useState('');
   const [codeError, setCodeError] = useState<string | null>(null);
   const [courtInput, setCourtInput] = useState('');
-
-  useEffect(() => {
-    let alive = true;
-    fetchLiveSettings(tournamentId)
-      .then((r) => {
-        if (alive) setSettings(r);
-      })
-      .catch((e) => {
-        if (alive && isLiveUnavailable(e)) setUnavailable(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [tournamentId, tournamentUpdatedAt]);
 
   if (unavailable || !settings) return null;
 
@@ -163,18 +105,6 @@ export function ProjectorCard({ tournamentId, tournamentName, tournamentUpdatedA
   const display = resolveLiveDisplay(settings.live_display);
   const url = `${settings.base_url.replace(/\/$/, '')}/${settings.live_code}`;
   const publicFields = fields.filter((f) => f.is_public && !f.is_core && !f.archived_at);
-
-  const patch = async (p: Partial<LiveDisplaySettings>) => {
-    const before = settings;
-    setSettings({ ...settings, live_display: { ...settings.live_display, ...p } });
-    try {
-      const next = await setLiveDisplay(tournamentId, p);
-      setSettings((s) => (s ? { ...s, live_display: next } : s));
-    } catch (e) {
-      setSettings(before);
-      toast('Couldn’t save', friendlyTournamentError(e), 'error');
-    }
-  };
 
   const toggleLink = (on: boolean) => {
     const run = async () => {
@@ -453,8 +383,6 @@ const styles = StyleSheet.create({
   box: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
   row: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 44 },
   linkBox: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md, gap: 2 },
   input: { minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.md, fontSize: 16 },
   courtRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
