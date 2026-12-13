@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Radio } from 'lucide-react-native';
+import { ChevronRight, Radio } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,7 +91,18 @@ export default function LiveScreen() {
       </ThemedText>
 
       {welcome && welcome.id === id && welcome.userId === userId ? (
-        <WelcomeToggle tournamentId={id} value={welcome.enabled} onChanged={(enabled) => setWelcome({ ...welcome, enabled })} />
+        <>
+          <WelcomeToggle tournamentId={id} value={welcome.enabled} onChanged={(enabled) => setWelcome({ ...welcome, enabled })} />
+          <Pressable
+            onPress={() => router.push(tournamentRoutes.screens(id))}
+            accessibilityRole="link"
+            hitSlop={8}
+            style={({ pressed }) => [styles.settingsLink, pressed && { opacity: 0.7 }]}
+          >
+            <ThemedText variant="caption" style={{ color: theme.accent, fontWeight: '700' }}>Screen settings</ThemedText>
+            <ChevronRight size={16} color={theme.accent} />
+          </Pressable>
+        </>
       ) : null}
 
       {loading && !board ? <ActivityIndicator color={theme.accent} style={{ marginTop: Spacing.lg }} /> : null}
@@ -182,6 +193,7 @@ export default function LiveScreen() {
 const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: MaxContentWidth * 1.6, alignSelf: 'center', padding: Spacing.md, gap: Spacing.md },
   chips: { gap: Spacing.sm },
+  settingsLink: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 32 },
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: Radius.full, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.xl },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
